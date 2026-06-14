@@ -40,22 +40,24 @@ Full `System.Management.Automation` parity still requires explicitly excluding d
 
 ## DOM Direction
 
-`New-DomSession`, `Get-DomSession`, and `Remove-DomSession` currently create and manage in-memory DOM session handles. They do not yet expose direct DOM query, event, text, value, or property binding.
+`New-DomSession`, `Get-DomSession`, and `Remove-DomSession` create and manage in-memory DOM session handles.
 
-Future browser-safe DOM commands should remain generic. A likely direction is:
+The first browser-safe DOM interaction commands are also implemented:
 
 * `Get-DomText`
 * `Set-DomText`
 * `Get-DomValue`
-* `Set-DomValue`
 * `Set-DomProperty`
 * `Register-DomEvent`
 
-The session object should hold context, while operations should remain cmdlets that accept `-Session`, matching the broader PowerShell style used by session-based command sets.
+These commands bind PowerShell script blocks to existing static HTML, read form values, write text, and set browser-safe DOM properties through the BrowserHost bridge. The ergonomics are informed by PowerShell Universal's script-block interaction model, but PSWasm runs browser-local in a static page without a PowerShell server process.
+
+See [[DOM Cmdlets|DOM-Cmdlets]] for the command surface, event flow, `$EventData`, and safety boundary.
+
+Future browser-safe DOM commands should remain generic. Likely additions include `Set-DomValue`, `Set-DomHtml`, and focused element/query helpers where they stay browser-safe and PowerShell-shaped.
 
 ## Authoring Module Direction
 
 External `.ps1` files get normal PowerShell syntax highlighting. PSWasm-specific browser commands may show as unknown commands in editors until an authoring/stub module exists.
 
 A future `PSWasm.Authoring` module could define parameter-only stubs for PSWasm-specific browser cmdlets. That module would improve editor diagnostics and IntelliSense, but it would not implement browser behavior. The real command implementations still belong in the WebAssembly runtime.
-
