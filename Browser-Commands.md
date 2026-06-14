@@ -19,13 +19,18 @@ The aliases `clv`, `gv`, `rv`, and `sv` are also registered. These commands oper
 
 ## DOM Session Commands
 
-The browser-safe DOM session command set includes:
+The browser-safe DOM command set includes:
 
 * `New-DomSession`
 * `Get-DomSession`
 * `Remove-DomSession`
+* `Get-DomText`
+* `Set-DomText`
+* `Get-DomValue`
+* `Set-DomProperty`
+* `Register-DomEvent`
 
-These commands create and manage in-memory browser DOM session handles with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. They are modeled as a browser-safe session concept for PowerShell users; they do not expose unrestricted DOM APIs or desktop/session remoting.
+`New-DomSession`, `Get-DomSession`, and `Remove-DomSession` create and manage in-memory browser DOM session handles with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction commands bind PowerShell script blocks to existing page elements and read/write browser-safe DOM state.
 
 ```powershell
 $Dom = New-DomSession -Name Main -Target '#app'
@@ -34,7 +39,7 @@ Get-DomSession Main | Select-Object -ExpandProperty SessionType
 Remove-DomSession Main
 ```
 
-Future DOM binding commands should stay generic and browser-safe, for example `Get-DomText`, `Set-DomText`, `Get-DomValue`, `Set-DomValue`, `Set-DomProperty`, and `Register-DomEvent`.
+See [[DOM Cmdlets|DOM-Cmdlets]] for the dedicated interaction model, the PowerShell Universal ergonomics note, `$EventData`, and the browser event flow.
 
 ## Web Commands
 
@@ -104,4 +109,3 @@ The browser-safe object pipeline command set includes:
 * `Where-Object`
 
 The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` are also registered.
-

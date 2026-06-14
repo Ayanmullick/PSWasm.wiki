@@ -1,0 +1,135 @@
+# DOM Cmdlets
+
+PSWasm DOM cmdlets are browser-host commands for live interaction with an existing static HTML page. They are not copied from the `PowerShell/PowerShell` repository because desktop PowerShell does not include a browser DOM runtime.
+
+The ergonomics are informed by PowerShell Universal's app interaction model, especially script-block event handlers and element read/write commands. The important difference is that PSWasm runs in a static browser page without a PowerShell server process. See the PowerShell Universal interaction documentation: https://docs.powershelluniversal.com/apps/interaction
+
+## Design Goals
+
+* Keep the HTML page usable as ordinary static HTML.
+* Let PowerShell bind behavior to existing DOM elements.
+* Keep command names PowerShell-shaped and browser-safe.
+* Avoid JavaScript for routine PowerShell users beyond importing `app.js`.
+* Keep app-specific command sets, such as Azure-specific abstractions, outside the generic runtime.
+
+## Command Surface
+
+Session commands:
+
+* `New-DomSession`
+* `Get-DomSession`
+* `Remove-DomSession`
+
+Interaction commands:
+
+* `Get-DomText`
+* `Set-DomText`
+* `Get-DomValue`
+* `Set-DomProperty`
+* `Register-DomEvent`
+
+`New-DomSession` creates a browser DOM context handle with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction commands use the browser host bridge to query and update matching DOM elements.
+
+## Binding Existing HTML
+
+If the static page already has the form, inputs, status text, and output area, PowerShell only needs to bind behavior:
+
+```powershell
+$Dom = New-DomSession -Name Main -Target document
+
+$Registration = Register-DomEvent -Session $Dom -Selector '#query-form' -Event Submit -PreventDefault -ScriptBlock {
+    Set-DomProperty '#query-button' Disabled $true
+    Set-DomText '#status' 'Running query.'
+    Set-DomText '#output' ''
+
+    try {
+        $AccountName,$DatabaseName,$ContainerName,$DocumentId,$Key =
+            Get-DomValue '#account-name','#database-name','#container-name','#document-id','#cosmos-key'
+
+        # Existing browser-safe PowerShell query logic stays here.
+
+        Set-DomText '#output' $Result
+        Set-DomText '#status' 'Query complete.'
+    } catch {
+        Set-DomText '#output' $_
+        Set-DomText '#status' 'Query failed.'
+    } finally {
+        Set-DomProperty '#query-button' Disabled $false
+    }
+}
+```
+
+The page still imports PSWasm with a normal module script:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/app.js?v=latest"></script>
+```
+
+## Event Flow
+
+Assume the page has a submit button inside a form:
+
+```html
+<form id="query-form">
+  <button id="query-button" type="submit">Query document</button>
+</form>
+```
+
+The binding command is:
+
+```powershell
+$Registration = Register-DomEvent -Session $Dom -Selector '#query-form' -Event Submit -PreventDefault -ScriptBlock {
+    # PowerShell handler
+}
+```
+
+The runtime flow is:
+
+1. The browser loads the HTML page.
+2. `app.js` loads the PSWasm browser host.
+3. PSWasm runs inline and external `<script type="pwsh">` scripts.
+4. `New-DomSession` creates a PowerShell DOM context handle.
+5. `Register-DomEvent` finds `#query-form`, attaches a browser `submit` listener, and stores the PowerShell script block.
+6. The user clicks the submit button.
+7. The browser raises the form's `submit` event.
+8. `-PreventDefault` calls the browser equivalent of `event.preventDefault()` so the form does not reload the page.
+9. PSWasm invokes the registered PowerShell script block.
+10. `Get-DomValue` reads `.value` from matching form elements.
+11. `Set-DomText` writes `textContent` on the target element.
+12. `Set-DomProperty` writes a DOM property, such as `disabled`.
+
+## Event Data
+
+Inside a DOM event script block, `$EventData` contains a browser-safe event snapshot. It includes:
+
+* `Type`
+* `Target`
+* `CurrentTarget`
+* `Value`
+* `Values`
+
+For forms, `$EventData.Values` contains input, select, and textarea values keyed by `name` or `id`.
+
+```powershell
+Register-DomEvent -Session $Dom -Selector '#demo-form' -Event Submit -PreventDefault -ScriptBlock {
+    $Name = $EventData.Values.Name
+    Set-DomText '#status' "Hello $Name"
+}
+```
+
+## HTML Generation Is Separate
+
+DOM cmdlets are for runtime interaction. They do not replace HTML report generation.
+
+PowerShell-style report generation should be handled separately by browser-safe support for commands such as `ConvertTo-Html`. A good future shape is:
+
+```powershell
+$Html = $Rows | ConvertTo-Html -Fragment -Property Name,Status
+Set-DomHtml '#output' $Html
+```
+
+For HTML injection scenarios, PSWasm should add a distinct browser-safe command such as `Set-DomHtml` rather than overloading `Set-DomText`.
+
+## Safety Boundary
+
+The DOM command bridge uses selectors and a small allowlisted operation set. It does not expose arbitrary browser object reflection, `eval`, unrestricted script injection, native process access, remoting, providers, or desktop host APIs.

@@ -9,6 +9,7 @@ The project goal is to let static web apps run PowerShell text directly in the b
 * [[Runtime Scope|Runtime-Scope]] - supported browser-safe runtime surface and current limitations.
 * [[Language Support|Language-Support]] - syntax, operators, control flow, functions, and examples.
 * [[Browser Commands|Browser-Commands]] - available commands, streams, object pipeline commands, web requests, and DOM session handles.
+* [[DOM Cmdlets|DOM-Cmdlets]] - PSWasm-specific browser DOM sessions, event binding, element read/write commands, and UI interaction flow.
 * [[Browser Usage|Browser-Usage]] - using inline and external PowerShell scripts in static pages.
 * [[Build and Validation|Build-and-Validation]] - local build, publish, and verification commands.
 * [[Architecture and Direction|Architecture-and-Direction]] - runtime shape, source references, browser safety boundaries, and future direction.
@@ -32,4 +33,3 @@ External same-origin `.ps1` files are also supported:
 ```
 
 External and inline `type="pwsh"` scripts run in document order and share the same default runtime session.
-
