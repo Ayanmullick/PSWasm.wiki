@@ -1,0 +1,102 @@
+# Runtime Scope
+
+PSWasm starts with the browser-safe pieces needed for an importable static-web-app package. It is not the full desktop/server PowerShell host.
+
+## Supported Core Runtime
+
+The first runtime supports:
+
+* browser-safe built-in commands
+* tokenization into a browser-safe PowerShell token stream
+* parsing into a small AST profile
+* AST-based expression and command execution
+* variable assignment plus browser-safe automatic and preference variable subsets
+* parallel variable assignment such as `$Name,$Env,$Location = 'AzReport','Dev','NorthCentralUS'`
+* arrays with comma literals, `@(...)`, ranges, indexing, negative indexes, and `Count` / `Length`
+* hashtable literals with key indexing and `Count` / `Keys` / `Values`
+* splatting with hashtables, arrays, `$PSBoundParameters`, and `$args`
+* expandable strings such as `"Hello $Name"` and `"Hello ${Name}"`, plus common PowerShell backtick escapes such as `` `n``
+* PowerShell region comments such as `#region` and `#endregion`
+* script blocks with `$_` and `$PSItem` for browser-safe pipeline commands
+* `if` / `elseif` / `else`
+* `foreach`, `while`, and `for` loops with browser-safe iteration guards
+* `switch` with exact, wildcard, regex, default, `break`, and `continue` behavior
+* browser-safe script functions with positional arguments, simple named parameters, `$args`, and `$input`
+* `return`, `break`, and `continue`
+* `try` / `catch` / `finally` and `throw`
+* simple member access such as `$_.Name` against hashtable-like objects
+* allowlisted type literals, static member access, and method invocation for browser-safe .NET cryptography/text helpers
+* `byte[]` values preserved across assignment, method calls, indexing, and `Count` / `Length`
+* `$env:Name` lookup through a browser-provided environment map
+* browser-safe common parameter handling for stream preferences and variable capture
+* arithmetic expressions with PowerShell-style precedence and parentheses
+* grouped assignment expressions such as `($var = 1 + 2)`
+* postfix variable statements such as `$i++` and `$i--`
+* pipeline chain operators `&&` and `||`
+* browser-safe operators adapted from PowerShell `TokenTraits`
+* a basic object pipeline for registered browser commands
+* a pluggable command registry
+
+## Automatic Variables
+
+The browser-safe automatic variable subset includes:
+
+* constants and status: `$true`, `$false`, `$null`, `$?`
+* error and matching state: `$Error`, `$StackTrace`, `$Matches`
+* current pipeline and function state: `$_`, `$PSItem`, `$args`, `$input`, `$PSBoundParameters`
+* culture and runtime identity: `$PSCulture`, `$PSUICulture`, `$PSEdition`, `$PSVersionTable`, `$Host`, `$ShellId`
+* virtual browser locations: `$PWD`, `$HOME`, `$PSHOME`, `$PSCommandPath`, `$PSScriptRoot`
+* browser-safe platform/runtime flags: `$IsCoreCLR`, `$IsLinux`, `$IsMacOS`, `$IsWindows`, `$EnabledExperimentalFeatures`, `$NestedPromptLevel`, `$PSDebugContext`
+
+PSWasm intentionally does not add automatic variables that imply desktop host state, profiles, native process execution, remoting, eventing, jobs, or real providers, such as `$PID`, `$PROFILE`, `$LASTEXITCODE`, `$PSEventArgs`, `$Sender`, and `$PSSenderInfo`.
+
+## Preference Variables
+
+The browser-safe preference variable subset includes:
+
+* stream behavior: `$DebugPreference`, `$ErrorActionPreference`, `$InformationPreference`, `$ProgressPreference`, `$VerbosePreference`, `$WarningPreference`
+* string expansion: `$OFS`
+* initialized session preferences: `$ConfirmPreference`, `$ErrorView`, `$FormatEnumerationLimit`, `$OutputEncoding`, `$PSDefaultParameterValues`, `$WhatIfPreference`
+
+The stream preferences support `Continue`, `SilentlyContinue`, `Ignore`, and `Stop` for PSWasm `Write-*` commands. Interactive/debugger/workflow values such as `Inquire`, `Break`, and `Suspend` stop with a browser runtime error instead of prompting.
+
+Preferences tied to host history, logging, email, modules, native commands, remoting, styles, or transcripts are intentionally not included yet, such as `$MaximumHistoryCount`, `$PSModuleAutoLoadingPreference`, `$PSNativeCommandArgumentPassing`, `$PSSessionOption`, `$PSStyle`, and `$Transcript`.
+
+## Common Parameters
+
+The browser-safe common parameter subset includes:
+
+* command-local stream overrides: `-Debug`, `-Verbose`, `-ErrorAction`, `-InformationAction`, `-ProgressAction`, `-WarningAction`
+* variable capture: `-OutVariable`, `-ErrorVariable`, `-InformationVariable`, `-WarningVariable`, `-PipelineVariable`
+* aliases: `-db`, `-vb`, `-ea`, `-infa`, `-proga`, `-wa`, `-ov`, `-ev`, `-iv`, `-wv`, `-pv`, `-ob`, `-wi`, `-cf`
+* append capture syntax such as `-OutVariable +captured`
+* accepted no-op parameters for browser commands that do not use them yet: `-OutBuffer`, `-WhatIf`, `-Confirm`
+
+`-PipelineVariable` / `-pv` captures command output into the named variable. It does not yet reproduce PowerShell's full item-by-item, pipeline-scoped streaming semantics.
+
+## Browser-Safe .NET Allowlist
+
+The browser-safe .NET type/member subset includes:
+
+* `[Convert]::FromBase64String(...)` and `[Convert]::ToBase64String(...)`
+* `[Text.Encoding]::UTF8.GetBytes(...)` and `[System.Text.Encoding]::UTF8.GetBytes(...)`
+* `[System.Security.Cryptography.HMACSHA256]::HashData(...)`
+* `[Uri]::EscapeDataString(...)`, `[Uri]::UnescapeDataString(...)`, and the `[System.Uri]` equivalents
+* string instance methods `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, and `.Trim()`
+
+This is an allowlist, not arbitrary reflection. PSWasm does not expose unrestricted .NET type lookup, constructors, instance creation with `New-Object`, or desktop/server APIs.
+
+```powershell
+$Key = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('secret'))
+$StringToSign = "verb`npath`ndate`n"
+$KeyType,$TokenVer = 'master','1.0'
+$KeyBytes,$DataBytes = [Convert]::FromBase64String($Key),[Text.Encoding]::UTF8.GetBytes($StringToSign)
+$SignatureBytes = [System.Security.Cryptography.HMACSHA256]::HashData($KeyBytes,$DataBytes)
+$Signature = [Convert]::ToBase64String($SignatureBytes)
+$Authorization = [Uri]::EscapeDataString("type=${KeyType}&ver=${TokenVer}&sig=$Signature")
+```
+
+## Out of Scope
+
+The runtime intentionally does not include the full PowerShell host, providers, native command execution, remoting, jobs, module autoloading, profiles, formatting data, help, or OS-specific APIs. It also does not reproduce the full `System.Management.Automation` parse-mode split between command mode and expression mode; the browser profile flattens those modes and maps each useful operator to browser-safe AST and executor behavior.
+

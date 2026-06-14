@@ -1,0 +1,107 @@
+# Browser Commands
+
+PSWasm includes browser-safe built-in commands that run against the current in-memory browser runtime session.
+
+## Command Discovery
+
+`Get-Command` lists the commands available in the current browser runtime. The `gcm` alias is also registered.
+
+## Variable Commands
+
+The browser-safe variable command set includes:
+
+* `Clear-Variable`
+* `Get-Variable`
+* `Remove-Variable`
+* `Set-Variable`
+
+The aliases `clv`, `gv`, `rv`, and `sv` are also registered. These commands operate only on the current PSWasm runtime's in-memory session variables.
+
+## DOM Session Commands
+
+The browser-safe DOM session command set includes:
+
+* `New-DomSession`
+* `Get-DomSession`
+* `Remove-DomSession`
+
+These commands create and manage in-memory browser DOM session handles with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. They are modeled as a browser-safe session concept for PowerShell users; they do not expose unrestricted DOM APIs or desktop/session remoting.
+
+```powershell
+$Dom = New-DomSession -Name Main -Target '#app'
+$Dom | Select-Object Id Name Target State
+Get-DomSession Main | Select-Object -ExpandProperty SessionType
+Remove-DomSession Main
+```
+
+Future DOM binding commands should stay generic and browser-safe, for example `Get-DomText`, `Set-DomText`, `Get-DomValue`, `Set-DomValue`, `Set-DomProperty`, and `Register-DomEvent`.
+
+## Web Commands
+
+The browser-safe web command set includes:
+
+* `Invoke-WebRequest`
+
+The `iwr` alias is also registered. `Invoke-WebRequest` uses .NET `HttpClient`, which maps to the browser HTTP stack in browser-wasm. The browser-safe subset supports `-Uri`, `-Method`, `-CustomMethod`, `-Headers`, `-Body`, `-ContentType`, and `-SkipHttpErrorCheck`.
+
+It returns a hashtable-like response object with:
+
+* `StatusCode`
+* `StatusDescription`
+* `Headers`
+* `Content`
+* `RawContent`
+* `RawContentLength`
+
+Browser security still applies. Cross-origin calls require the target service to allow the page's origin with CORS headers. PSWasm does not include desktop/server features such as `-OutFile`, `-InFile`, proxy configuration, certificate options, web sessions, local cookie containers, or CORS bypasses.
+
+```powershell
+$response = Invoke-WebRequest -Uri 'https://api.github.com/zen' -Headers @{Accept='text/plain'} -SkipHttpErrorCheck
+$response.StatusCode
+$response.RawContentLength
+```
+
+## Write Commands and Streams
+
+The browser-safe `Write-*` command set includes:
+
+* `Write-Debug`
+* `Write-Error`
+* `Write-Host`
+* `Write-Information`
+* `Write-Output`
+* `Write-Progress`
+* `Write-Verbose`
+* `Write-Warning`
+
+`Write-Output` emits pipeline output. `Write-Host` writes visible host output. The other streams render as tagged browser output, such as `[Warning] message`, until a richer DOM stream UI is added.
+
+The browser loader colors stream output by default:
+
+* `Write-Error` renders red.
+* `Write-Warning` renders orange.
+* `Write-Information` renders green.
+
+The generated DOM uses classes such as `pswasm-stream-error`, `pswasm-stream-warning`, and `pswasm-stream-information` so host pages can override the colors.
+
+## Object Pipeline Commands
+
+The browser-safe object pipeline command set includes:
+
+* `ConvertFrom-Json`
+* `ConvertFrom-Csv`
+* `ConvertTo-Json`
+* `Format-List`
+* `Format-Table`
+* `ForEach-Object`
+* `Get-Command`
+* `Group-Object`
+* `Measure-Object`
+* `Out-String`
+* `Select-Object`
+* `Select-String`
+* `Sort-Object`
+* `Where-Object`
+
+The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` are also registered.
+

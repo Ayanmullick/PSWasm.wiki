@@ -1,0 +1,93 @@
+# Browser Usage
+
+The browser host is intended to be PowerShell-first. Static pages write PowerShell in `<script type="pwsh">` blocks and import `app.js` once at the end of the page.
+
+## Inline Scripts
+
+```html
+<script type="pwsh">
+$Dom = New-DomSession -Name Main -Target '#app'
+function Write-BrowserSummary {
+    Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+    'Target=' + $Dom.Target
+    Get-Command *-DomSession | Select-Object -ExpandProperty Name
+}
+</script>
+
+<hr>
+
+<script type="pwsh">
+Write-BrowserSummary
+Get-DomSession Main | Select-Object Id Name Target State
+Remove-DomSession Main
+</script>
+
+<script type="module" src="https://ayanmullick.github.io/PSWasm/app.js"></script>
+```
+
+The import runs the PowerShell blocks at runtime and inserts a `<pre class="pswasm-output">` output block after each script. Normal HTML between scripts, such as `<hr>`, is still rendered by the browser.
+
+Inline PowerShell blocks share one PSWasm runtime session by default. Variables, functions, preferences, `$Error`, and DOM session handles created in an earlier block are available to later blocks.
+
+## External `.ps1` Scripts
+
+PowerShell can also live in a same-origin `.ps1` file referenced from the page. External and inline `type="pwsh"` scripts run in document order and share the same default session:
+
+```html
+<script type="pwsh" src="./sample.ps1"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/app.js"></script>
+```
+
+The browser fetches external scripts relative to the page URL. Normal browser fetch rules apply, including CORS for cross-origin `.ps1` files.
+
+External `.ps1` files get normal PowerShell syntax highlighting in editors, but PSWasm-specific browser commands may still need an authoring/stub module for clean IntelliSense and diagnostics.
+
+## Browser Environment Values
+
+For browser proofs of concept, environment values can be passed with one browser global before importing `app.js` and read from PowerShell with `$env:Name`:
+
+```html
+<script>
+window.pswasmEnvironment = {
+  DemoValue: "..."
+};
+</script>
+```
+
+Do not treat this as a production secret boundary. Any value sent to a static browser app is visible to the browser user.
+
+## JavaScript API
+
+The published browser module includes `app.d.ts` beside `app.js` for editors and static-app tooling. The JavaScript API is available for custom hosts, but the default static-page path does not require creating JavaScript sessions manually.
+
+Useful exports include:
+
+* `executePowerShell(script, options)`
+* `executePowerShellResult(script, options)`
+* `createPowerShellSession(options)`
+* `executePowerShellSession(session, script)`
+* `executePowerShellSessionResult(session, script)`
+* `disposePowerShellSession(session)`
+* `runPowerShellScripts(options)`
+* `renderPowerShellResult(result, target)`
+* `renderPowerShellOutput(text, target)`
+
+The browser DevTools console is still JavaScript. To call PSWasm from DevTools, import the module and call a JavaScript helper:
+
+```javascript
+const pswasm = await import("https://ayanmullick.github.io/PSWasm/app.js?v=latest")
+console.log(await pswasm.executePowerShell("Write-Output 'hello'"))
+```
+
+## Cache Busting
+
+If a static host or CodePen keeps an old browser bundle in cache after a new deployment, add a version query string:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/app.js?v=latest"></script>
+```
+
+## Static App Package Shape
+
+The static browser output must include `app.js` and the matching `_framework/**` assets together. Azure Static Web Apps only cares about the final static output folder; it does not care whether those files arrived through GitHub Pages, a local copy step, npm, or another static packaging flow.
+

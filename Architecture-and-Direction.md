@@ -1,0 +1,61 @@
+# Architecture and Direction
+
+PSWasm is a carve-out toward a browser-compatible PowerShell profile. The runtime now has the same broad layers as the PowerShell engine: tokenizer, parser, AST, session state, command dispatch, parameter binding, splatting, expression evaluation, and a basic pipeline.
+
+## Design Principles
+
+* Keep the repository generic.
+* Keep syntax and behavior as close as practical to original PowerShell behavior where browser-safe.
+* Prefer PowerShell-shaped browser commands over app-specific or Azure-specific behavior in this repository.
+* Do not expose arbitrary .NET reflection or unrestricted browser APIs.
+* Exclude desktop/server features that cannot be made browser-safe.
+
+## Source References
+
+The implementation keeps source-reference comments in the new language/runtime files so future work can compare against the original PowerShell repository:
+
+* `src/System.Management.Automation/engine/parser/token.cs`
+* `src/System.Management.Automation/engine/parser/tokenizer.cs`
+* `src/System.Management.Automation/engine/parser/Parser.cs`
+* `src/System.Management.Automation/engine/parser/ast.cs`
+* `src/System.Management.Automation/engine/SessionState*.cs`
+* `src/System.Management.Automation/engine/CommandProcessor*.cs`
+* `src/System.Management.Automation/engine/ParameterBinder*.cs`
+
+The operator vocabulary and precedence are adapted from `TokenTraits`; execution semantics live in the PSWasm browser executor.
+
+## Browser Safety Boundary
+
+Full `System.Management.Automation` parity still requires explicitly excluding desktop/server features such as:
+
+* providers
+* native process execution
+* remoting
+* jobs
+* module autoloading
+* profiles
+* host UI APIs
+* unrestricted filesystem access
+* arbitrary .NET reflection
+
+## DOM Direction
+
+`New-DomSession`, `Get-DomSession`, and `Remove-DomSession` currently create and manage in-memory DOM session handles. They do not yet expose direct DOM query, event, text, value, or property binding.
+
+Future browser-safe DOM commands should remain generic. A likely direction is:
+
+* `Get-DomText`
+* `Set-DomText`
+* `Get-DomValue`
+* `Set-DomValue`
+* `Set-DomProperty`
+* `Register-DomEvent`
+
+The session object should hold context, while operations should remain cmdlets that accept `-Session`, matching the broader PowerShell style used by session-based command sets.
+
+## Authoring Module Direction
+
+External `.ps1` files get normal PowerShell syntax highlighting. PSWasm-specific browser commands may show as unknown commands in editors until an authoring/stub module exists.
+
+A future `PSWasm.Authoring` module could define parameter-only stubs for PSWasm-specific browser cmdlets. That module would improve editor diagnostics and IntelliSense, but it would not implement browser behavior. The real command implementations still belong in the WebAssembly runtime.
+
