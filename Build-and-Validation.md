@@ -48,6 +48,20 @@ Publish-check the browser host:
 dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserHost /p:UseAppHost=false --no-restore
 ```
 
+Run the real browser DOM smoke test after DOM command or browser DOM bridge changes:
+
+```powershell
+.\tests\BrowserDomSmoke\Invoke-BrowserDomSmoke.ps1
+```
+
+If headless Edge or Chrome cannot be launched in the current environment, run the manual smoke server and open the printed URL in Microsoft Edge Tools for VS Code or the VS Code integrated browser:
+
+```powershell
+.\tests\BrowserDomSmoke\Invoke-BrowserDomSmoke.ps1 -Manual
+```
+
+The manual check is successful when the page starts with `DOM event handler ready.`, changing the name field and clicking the button updates the status text, and the browser console has no PSWasm errors.
+
 ## Repository Layout
 
 ```text
@@ -64,6 +78,9 @@ samples/ConsoleSmoke
 
 tests/PowerShell.Wasm.Verify
   Assertion-based runtime checks for operators, streams, built-ins, splatting, and object pipelines.
+
+tests/BrowserDomSmoke
+  Real browser DOM smoke test for app.js, JSExport/JSImport wiring, DOM event registration, preventDefault, and PowerShell event callbacks.
 ```
 
 ## GitHub Pages
@@ -73,4 +90,3 @@ This repo deploys the browser host with GitHub Actions. After the workflow succe
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/app.js"></script>
 ```
-
