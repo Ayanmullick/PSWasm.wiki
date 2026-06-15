@@ -26,6 +26,36 @@ The static files are emitted under:
 publish/wwwroot
 ```
 
+## Publish Browser Flavors
+
+Browser payload optimization uses feature-gated publish flavors. The default browser host is still the full runtime. For clean flavor outputs and size measurements:
+
+```powershell
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto
+```
+
+The helper produces package-shaped flavor outputs by default and removes the BrowserHost demo `index.html` / sample `.ps1` files. Pass `-IncludeSampleHost` when a runnable demo page is intentionally needed.
+
+For a static page that needs DOM binding, `Invoke-WebRequest`, and browser-safe HMAC/Base64/URI helper coverage:
+
+```powershell
+.\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-crypto
+```
+
+The direct publish form is:
+
+```powershell
+dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserFlavors\dom-web-crypto /p:UseAppHost=false /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=true
+```
+
+Measure any published browser payload:
+
+```powershell
+.\tools\Measure-BrowserPayload.ps1 -Path .\artifacts\BrowserFlavors\dom-web-crypto\wwwroot -SummaryOnly
+```
+
+See [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] for flavor intent and static-app consumption shape.
+
 ## Maintainer Checks
 
 These checks are for maintainers and agents changing PSWasm internals. They are not required to use the browser sample.
@@ -46,6 +76,18 @@ Publish-check the browser host:
 
 ```powershell
 dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserHost /p:UseAppHost=false --no-restore
+```
+
+When browser package size or feature gating changes, publish and measure clean flavors:
+
+```powershell
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto -NoRestore
+```
+
+Run package-shape and feature-gating smoke checks:
+
+```powershell
+.\tests\BrowserFlavorSmoke\Invoke-BrowserFlavorSmoke.ps1 -NoRestore
 ```
 
 Run the real browser DOM smoke test after DOM command or browser DOM bridge changes:
@@ -81,6 +123,9 @@ tests/PowerShell.Wasm.Verify
 
 tests/BrowserDomSmoke
   Real browser DOM smoke test for app.js, JSExport/JSImport wiring, DOM event registration, preventDefault, and PowerShell event callbacks.
+
+tests/BrowserFlavorSmoke
+  Browser package flavor smoke test for publish shape, payload measurement, and feature-gated command behavior.
 ```
 
 ## GitHub Pages

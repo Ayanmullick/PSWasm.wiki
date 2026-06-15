@@ -38,6 +38,16 @@ Full `System.Management.Automation` parity still requires explicitly excluding d
 * unrestricted filesystem access
 * arbitrary .NET reflection
 
+## Browser Payload Direction
+
+The browser package supports feature-gated publish flavors so static apps can avoid rooting browser assets they do not need. DOM commands and browser-safe .NET crypto/text helpers are still generic PSWasm features, but they are optional publish roots:
+
+* `PSWasmEnableDom=false` removes DOM command implementations and browser DOM interop.
+* `PSWasmEnableWeb=false` removes `Invoke-WebRequest` and its browser HTTP roots.
+* `PSWasmEnableCrypto=false` removes the allowlisted `[Convert]`, `[Text.Encoding]`, `[System.Security.Cryptography.HMACSHA256]`, and `[Uri]` bridge.
+
+See [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] for publish commands and measurement guidance.
+
 ## DOM Direction
 
 `New-DomSession`, `Get-DomSession`, and `Remove-DomSession` create and manage in-memory DOM session handles.

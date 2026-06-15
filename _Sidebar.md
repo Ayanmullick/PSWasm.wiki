@@ -4,5 +4,6 @@
 * [[Browser Commands|Browser-Commands]]
 * [[DOM Cmdlets|DOM-Cmdlets]]
 * [[Browser Usage|Browser-Usage]]
+* [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]]
 * [[Build and Validation|Build-and-Validation]]
 * [[Architecture and Direction|Architecture-and-Direction]]

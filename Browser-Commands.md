@@ -2,6 +2,8 @@
 
 PSWasm includes browser-safe built-in commands that run against the current in-memory browser runtime session.
 
+The default/full browser host includes all commands listed here. Trimmed browser flavors can remove optional DOM, web, or crypto-related command groups; see [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]].
+
 ## Command Discovery
 
 `Get-Command` lists the commands available in the current browser runtime. The `gcm` alias is also registered.

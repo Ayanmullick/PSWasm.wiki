@@ -89,5 +89,6 @@ If a static host or CodePen keeps an old browser bundle in cache after a new dep
 
 ## Static App Package Shape
 
-The static browser output must include `app.js` and the matching `_framework/**` assets together. Azure Static Web Apps only cares about the final static output folder; it does not care whether those files arrived through GitHub Pages, a local copy step, npm, or another static packaging flow.
+The static browser package must include `app.js` and the matching `_framework/**` assets together. Include `app.d.ts` when JavaScript editor help is useful. Azure Static Web Apps only cares about the final static output folder; it does not care whether those files arrived through GitHub Pages, a local copy step, npm, or another static packaging flow.
 
+Use [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] when a static app should publish a smaller browser flavor such as `dom-web-crypto` instead of the full hosted loader.

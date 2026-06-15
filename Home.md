@@ -11,6 +11,7 @@ The project goal is to let static web apps run PowerShell text directly in the b
 * [[Browser Commands|Browser-Commands]] - available commands, streams, object pipeline commands, web requests, and DOM session handles.
 * [[DOM Cmdlets|DOM-Cmdlets]] - PSWasm-specific browser DOM sessions, event binding, element read/write commands, and UI interaction flow.
 * [[Browser Usage|Browser-Usage]] - using inline and external PowerShell scripts in static pages.
+* [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] - publish smaller browser flavors and measure raw versus compressed transfer size.
 * [[Build and Validation|Build-and-Validation]] - local build, publish, and verification commands.
 * [[Architecture and Direction|Architecture-and-Direction]] - runtime shape, source references, browser safety boundaries, and future direction.
 

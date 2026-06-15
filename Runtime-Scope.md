@@ -76,6 +76,8 @@ The browser-safe common parameter subset includes:
 
 ## Browser-Safe .NET Allowlist
 
+This allowlist is enabled in the default/full and `crypto` / `dom-crypto` browser flavors.
+
 The browser-safe .NET type/member subset includes:
 
 * `[Convert]::FromBase64String(...)` and `[Convert]::ToBase64String(...)`
@@ -99,4 +101,3 @@ $Authorization = [Uri]::EscapeDataString("type=${KeyType}&ver=${TokenVer}&sig=$S
 ## Out of Scope
 
 The runtime intentionally does not include the full PowerShell host, providers, native command execution, remoting, jobs, module autoloading, profiles, formatting data, help, or OS-specific APIs. It also does not reproduce the full `System.Management.Automation` parse-mode split between command mode and expression mode; the browser profile flattens those modes and maps each useful operator to browser-safe AST and executor behavior.
-
