@@ -84,6 +84,17 @@ The measurement reports both:
 
 Use a clean publish folder for size comparisons. Reusing an old publish folder can leave stale hashed `.wasm` and `.dat` files behind, which makes the folder look larger than the files a clean page actually references.
 
+## Current Smoke Baseline
+
+The current browser flavor smoke test gives this baseline for the degree of optimization to expect:
+
+| Flavor | Raw Size | Expected Transfer Size |
+| --- | ---: | ---: |
+| `core` | 3.60 MB | 1.15 MB |
+| `dom-web-crypto` | 4.01 MB | 1.29 MB |
+
+Treat these numbers as a release-build reference point, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
+
 ## Validate Flavor Packaging
 
 Run the browser flavor smoke test after changing feature flags, publish shape, or package-size behavior:
