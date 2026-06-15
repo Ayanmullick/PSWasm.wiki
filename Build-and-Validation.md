@@ -42,6 +42,12 @@ For a static page that needs DOM binding, `Invoke-WebRequest`, and browser-safe 
 .\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-crypto
 ```
 
+To produce host-ready flavor folders such as `/dom-web-crypto/app.js` and `/v0.1.0/dom-web-crypto/app.js`:
+
+```powershell
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+```
+
 The direct publish form is:
 
 ```powershell
@@ -81,10 +87,10 @@ dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r bro
 When browser package size or feature gating changes, publish and measure clean flavors:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto -NoRestore
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto -HostedRoot .\artifacts\BrowserFlavorHosted -HostedVersion v-local -NoRestore
 ```
 
-Run package-shape and feature-gating smoke checks:
+Run package-shape, hosted URL shape, and feature-gating smoke checks:
 
 ```powershell
 .\tests\BrowserFlavorSmoke\Invoke-BrowserFlavorSmoke.ps1 -NoRestore
@@ -134,4 +140,16 @@ This repo deploys the browser host with GitHub Actions. After the workflow succe
 
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/app.js"></script>
+```
+
+The Pages artifact also includes hosted flavor loaders:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+```
+
+Manual Pages workflow runs can set `hosted_version`, for example `v0.1.0`, to publish a stable versioned loader:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
 ```

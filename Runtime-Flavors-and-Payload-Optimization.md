@@ -61,6 +61,37 @@ For a single flavor:
 .\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-crypto
 ```
 
+To create folders that can be served directly from a static host:
+
+```powershell
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+```
+
+That produces this host-ready shape:
+
+```text
+artifacts/HostedBrowserFlavors/
+  core/
+    app.js
+    app.d.ts
+    _framework/
+  dom-web-crypto/
+    app.js
+    app.d.ts
+    _framework/
+  v0.1.0/
+    core/
+      app.js
+      app.d.ts
+      _framework/
+    dom-web-crypto/
+      app.js
+      app.d.ts
+      _framework/
+```
+
+The unversioned flavor folders are convenient aliases. Versioned folders are better for production pages that should not silently move to a newer runtime.
+
 For raw `dotnet publish` use:
 
 ```powershell
@@ -146,3 +177,18 @@ Copy or publish the selected flavor's package assets into the final static app o
 ```
 
 The `./pswasm` folder must include `app.js` and the matching `_framework/**` folder from the same publish output. Include `app.d.ts` when you want editor help for JavaScript imports.
+
+When PSWasm is hosted separately, import the selected flavor directly:
+
+```html
+<script type="pwsh" src="./sample.ps1"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+```
+
+For stable production consumption, use a versioned path when one is published:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
+```
+
+Each hosted `app.js` must be served beside its own matching `_framework/**` folder. Do not mix `app.js` from one flavor or version with `_framework/**` assets from another flavor or version.

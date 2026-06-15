@@ -42,6 +42,23 @@ The browser fetches external scripts relative to the page URL. Normal browser fe
 
 External `.ps1` files get normal PowerShell syntax highlighting in editors, but PSWasm-specific browser commands may still need an authoring/stub module for clean IntelliSense and diagnostics.
 
+## Hosted Runtime Flavors
+
+Static pages can import a hosted trimmed runtime flavor when they do not want to serve PSWasm binaries from the consuming app:
+
+```html
+<script type="pwsh" src="./sample.ps1"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+```
+
+For stable production consumption, prefer a versioned path when one is published:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
+```
+
+The hosted loader and its `_framework/**` assets are flavor-specific and version-specific. Do not mix `app.js` from one flavor or version with framework assets from another.
+
 ## Browser Environment Values
 
 For browser proofs of concept, environment values can be passed with one browser global before importing `app.js` and read from PowerShell with `$env:Name`:
