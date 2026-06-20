@@ -57,6 +57,13 @@ For stable production consumption, prefer a versioned path when one is published
 <script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
 ```
 
+Use `dom-web-azure-auth` when the page needs DOM interaction, `Invoke-WebRequest`, and user-delegated Entra access tokens:
+
+```html
+<script type="pwsh" src="./app.ps1"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-azure-auth/app.js"></script>
+```
+
 The hosted loader and its `_framework/**` assets are flavor-specific and version-specific. Do not mix `app.js` from one flavor or version with framework assets from another.
 
 ## Browser Environment Values

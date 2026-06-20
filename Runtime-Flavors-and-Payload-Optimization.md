@@ -10,6 +10,7 @@ The browser host supports these MSBuild properties:
 /p:PSWasmEnableDom=true|false
 /p:PSWasmEnableCrypto=true|false
 /p:PSWasmEnableWeb=true|false
+/p:PSWasmEnableAzureAuth=true|false
 ```
 
 The default remains the full browser host:
@@ -17,28 +18,36 @@ The default remains the full browser host:
 * DOM commands enabled
 * browser-safe .NET crypto/text helpers enabled
 * `Invoke-WebRequest` enabled
+* browser-safe Azure auth commands enabled
 * existing samples and verifier behavior preserved
 
 Named flavor intent:
 
-| Flavor | DOM | Web Request | Crypto/Text Helpers | Use When |
-| --- | --- | --- | --- | --- |
-| `core` | off | off | off | The page only needs parser/runtime/basic commands. |
-| `dom` | on | off | off | The page needs `New-DomSession`, DOM event binding, and DOM read/write commands. |
-| `crypto` | off | off | on | The page needs `[Convert]`, `[Text.Encoding]`, `[System.Security.Cryptography.HMACSHA256]`, or `[Uri]`, but not DOM commands or HTTP. |
-| `web` | off | on | off | The page needs `Invoke-WebRequest`, but not DOM commands or PSWasm's crypto/text bridge. |
-| `dom-crypto` | on | off | on | The page needs DOM interaction and signing helpers, but not browser HTTP from PSWasm. |
-| `dom-web-crypto` | on | on | on | The page needs DOM interaction, `Invoke-WebRequest`, and browser-safe signing helpers. |
-| `full` | on | on | on | Same current full browser host behavior. |
+| Flavor | DOM | Web Request | Crypto/Text Helpers | Azure Auth | Use When |
+| --- | --- | --- | --- | --- | --- |
+| `core` | off | off | off | off | The page only needs parser/runtime/basic commands. |
+| `dom` | on | off | off | off | The page needs `New-DomSession`, DOM event binding, and DOM read/write commands. |
+| `crypto` | off | off | on | off | The page needs `[Convert]`, `[Text.Encoding]`, `[System.Security.Cryptography.HMACSHA256]`, or `[Uri]`, but not DOM commands or HTTP. |
+| `web` | off | on | off | off | The page needs `Invoke-WebRequest`, but not DOM commands or PSWasm's crypto/text bridge. |
+| `azure-auth` | off | off | off | on | The page only needs user-delegated browser Entra auth commands. |
+| `dom-crypto` | on | off | on | off | The page needs DOM interaction and signing helpers, but not browser HTTP from PSWasm. |
+| `dom-web` | on | on | off | off | The page needs DOM interaction and `Invoke-WebRequest`, but not crypto helpers. |
+| `web-crypto` | off | on | on | off | The page needs `Invoke-WebRequest` and crypto/text helpers, but not DOM commands. |
+| `web-azure-auth` | off | on | off | on | The page needs `Invoke-WebRequest` and user-delegated Entra tokens, but not DOM commands. |
+| `dom-web-crypto` | on | on | on | off | The page needs DOM interaction, `Invoke-WebRequest`, and browser-safe signing helpers. |
+| `dom-web-azure-auth` | on | on | off | on | The page needs DOM interaction, `Invoke-WebRequest`, and user-delegated Entra tokens. |
+| `dom-web-crypto-azure-auth` | on | on | on | on | The page needs all current optional browser-safe features. |
+| `full` | on | on | on | on | Same current full browser host behavior. |
 
 For a static page that binds form events and sends signed browser-safe web requests, use `dom-web-crypto`.
+For a static page that binds form events and sends user-delegated Entra requests, use `dom-web-azure-auth`.
 
 ## Publish Clean Flavors
 
 Use the helper to publish clean output folders and measure each payload:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto,dom-web-azure-auth
 ```
 
 The output is written under:
@@ -64,7 +73,7 @@ For a single flavor:
 To create folders that can be served directly from a static host:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto,dom-web-azure-auth -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
 ```
 
 That produces this host-ready shape:
@@ -79,12 +88,20 @@ artifacts/HostedBrowserFlavors/
     app.js
     app.d.ts
     _framework/
+  dom-web-azure-auth/
+    app.js
+    app.d.ts
+    _framework/
   v0.1.0/
     core/
       app.js
       app.d.ts
       _framework/
     dom-web-crypto/
+      app.js
+      app.d.ts
+      _framework/
+    dom-web-azure-auth/
       app.js
       app.d.ts
       _framework/
@@ -121,8 +138,9 @@ The current browser flavor smoke test gives this baseline for the degree of opti
 
 | Flavor | Raw Size | Expected Transfer Size |
 | --- | ---: | ---: |
-| `core` | 3.60 MB | 1.15 MB |
-| `dom-web-crypto` | 4.01 MB | 1.29 MB |
+| `core` | 3.64 MB | 1.16 MB |
+| `dom-web-crypto` | 4.05 MB | 1.30 MB |
+| `dom-web-azure-auth` | 4.04 MB | 1.30 MB |
 
 Treat these numbers as a release-build reference point, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 
@@ -135,6 +153,7 @@ Run the browser flavor smoke test after changing feature flags, publish shape, o
 ```
 
 The smoke test verifies core flavor command exclusions, package-only output shape, and expected framework assets for `core` and `dom-web-crypto`.
+It also verifies the package shape for `dom-web-azure-auth`.
 
 ## What Each Flag Removes
 
@@ -166,6 +185,15 @@ The smoke test verifies core flavor command exclusions, package-only output shap
 String instance helpers such as `.ToLowerInvariant()` and `.Trim()` remain in the core bridge because they do not root the cryptographic browser assets.
 
 This flag removes PSWasm's cryptographic helper bridge. The .NET browser runtime can still publish a small `System.Security.Cryptography` asset if another framework component roots it.
+
+`PSWasmEnableAzureAuth=false` removes browser-safe Az-style user auth commands:
+
+* `Connect-AzAccount`
+* `Get-AzAccessToken`
+* `Get-AzContext`
+* `Disconnect-AzAccount`
+
+This flag removes the C# command surface. The JavaScript loader still contains the small lazy auth bridge, but MSAL.js is not loaded unless those commands are present and invoked.
 
 ## Consumption Shape
 

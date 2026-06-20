@@ -31,7 +31,7 @@ publish/wwwroot
 Browser payload optimization uses feature-gated publish flavors. The default browser host is still the full runtime. For clean flavor outputs and size measurements:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto,dom-web-azure-auth
 ```
 
 The helper produces package-shaped flavor outputs by default and removes the BrowserHost demo `index.html` / sample `.ps1` files. Pass `-IncludeSampleHost` when a runnable demo page is intentionally needed.
@@ -42,10 +42,16 @@ For a static page that needs DOM binding, `Invoke-WebRequest`, and browser-safe 
 .\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-crypto
 ```
 
+For a static page that needs DOM binding, `Invoke-WebRequest`, and user-delegated Entra access tokens:
+
+```powershell
+.\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-azure-auth
+```
+
 To produce host-ready flavor folders such as `/dom-web-crypto/app.js` and `/v0.1.0/dom-web-crypto/app.js`:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto,dom-web-azure-auth -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
 ```
 
 The direct publish form is:
@@ -87,7 +93,7 @@ dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r bro
 When browser package size or feature gating changes, publish and measure clean flavors:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto -HostedRoot .\artifacts\BrowserFlavorHosted -HostedVersion v-local -NoRestore
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto,dom-web-azure-auth -HostedRoot .\artifacts\BrowserFlavorHosted -HostedVersion v-local -NoRestore
 ```
 
 Run package-shape, hosted URL shape, and feature-gating smoke checks:
@@ -146,6 +152,12 @@ The Pages artifact also includes hosted flavor loaders:
 
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+```
+
+For browser-safe user-delegated Entra auth:
+
+```html
+<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-azure-auth/app.js"></script>
 ```
 
 Manual Pages workflow runs can set `hosted_version`, for example `v0.1.0`, to publish a stable versioned loader:
