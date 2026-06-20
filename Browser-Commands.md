@@ -31,8 +31,13 @@ The browser-safe DOM command set includes:
 * `Get-DomValue`
 * `Set-DomProperty`
 * `Register-DomEvent`
+* `Get-DomStorageItem`
+* `Set-DomStorageItem`
+* `Remove-DomStorageItem`
+* `Clear-DomStorage`
+* `Register-DomStorageBinding`
 
-`New-DomSession`, `Get-DomSession`, and `Remove-DomSession` create and manage in-memory browser DOM session handles with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction commands bind PowerShell script blocks to existing page elements and read/write browser-safe DOM state.
+`New-DomSession`, `Get-DomSession`, and `Remove-DomSession` create and manage in-memory browser DOM session handles with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction commands bind PowerShell script blocks to existing page elements, read/write browser-safe DOM state, and optionally bind input values to browser storage.
 
 ```powershell
 $Dom = New-DomSession -Name Main -Target '#app'

@@ -28,7 +28,15 @@ Interaction commands:
 * `Set-DomProperty`
 * `Register-DomEvent`
 
-`New-DomSession` creates a browser DOM context handle with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction commands use the browser host bridge to query and update matching DOM elements.
+Storage commands:
+
+* `Get-DomStorageItem`
+* `Set-DomStorageItem`
+* `Remove-DomStorageItem`
+* `Clear-DomStorage`
+* `Register-DomStorageBinding`
+
+`New-DomSession` creates a browser DOM context handle with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction and storage commands use the browser host bridge to query, update, and bind matching DOM elements.
 
 ## Binding Existing HTML
 
@@ -64,6 +72,45 @@ The page still imports PSWasm with a normal module script:
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/app.js?v=latest"></script>
 ```
+
+## Browser Storage
+
+DOM storage commands expose browser `localStorage` and `sessionStorage` through PowerShell-shaped commands. Storage values are strings, matching browser storage behavior.
+
+Use one-off storage commands when a script wants to read or write a single setting:
+
+```powershell
+Set-DomStorageItem -Storage Local -Key 'sampleName' -Value 'PSWasm'
+$Name = Get-DomStorageItem -Storage Local -Key 'sampleName'
+Remove-DomStorageItem -Storage Local -Key 'sampleName'
+Clear-DomStorage -Storage Session
+```
+
+Use `Register-DomStorageBinding` when an existing input should restore from browser storage and keep future edits synchronized:
+
+```powershell
+$Dom = New-DomSession -Name Main -Target document
+
+$Binding = Register-DomStorageBinding -Session $Dom -Storage Local -Map @{
+    '#name'     = 'sampleName'
+    '#location' = 'sampleLocation'
+}
+```
+
+The map uses DOM selectors as keys and storage keys as values. Registration does two things:
+
+1. Reads each storage key and restores the matching element value when a stored value exists.
+2. Registers an element event listener, `Input` by default, to keep browser storage updated as the user edits the element.
+
+For a single element, use `-Selector` and `-Key`:
+
+```powershell
+Register-DomStorageBinding -Session $Dom -Storage Local -Selector '#name' -Key 'sampleName'
+```
+
+Use `-Storage Session` for values that should only live for the current browser tab/session. Use `-Storage Local` for values that should survive browser restarts.
+
+Do not persist secrets, tokens, account keys, or password fields in browser storage.
 
 ## Event Flow
 

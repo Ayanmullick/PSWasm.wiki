@@ -26,7 +26,7 @@ Named flavor intent:
 | Flavor | DOM | Web Request | Crypto/Text Helpers | Azure Auth | Use When |
 | --- | --- | --- | --- | --- | --- |
 | `core` | off | off | off | off | The page only needs parser/runtime/basic commands. |
-| `dom` | on | off | off | off | The page needs `New-DomSession`, DOM event binding, and DOM read/write commands. |
+| `dom` | on | off | off | off | The page needs `New-DomSession`, DOM event binding, DOM read/write commands, or browser storage binding. |
 | `crypto` | off | off | on | off | The page needs `[Convert]`, `[Text.Encoding]`, `[System.Security.Cryptography.HMACSHA256]`, or `[Uri]`, but not DOM commands or HTTP. |
 | `web` | off | on | off | off | The page needs `Invoke-WebRequest`, but not DOM commands or PSWasm's crypto/text bridge. |
 | `azure-auth` | off | off | off | on | The page only needs user-delegated browser Entra auth commands. |
@@ -139,8 +139,8 @@ The current browser flavor smoke test gives this baseline for the degree of opti
 | Flavor | Raw Size | Expected Transfer Size |
 | --- | ---: | ---: |
 | `core` | 3.64 MB | 1.16 MB |
-| `dom-web-crypto` | 4.05 MB | 1.30 MB |
-| `dom-web-azure-auth` | 4.04 MB | 1.30 MB |
+| `dom-web-crypto` | 4.06 MB | 1.31 MB |
+| `dom-web-azure-auth` | 4.06 MB | 1.30 MB |
 
 Treat these numbers as a release-build reference point, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 
@@ -167,6 +167,11 @@ It also verifies the package shape for `dom-web-azure-auth`.
 * `Get-DomValue`
 * `Set-DomProperty`
 * `Register-DomEvent`
+* `Get-DomStorageItem`
+* `Set-DomStorageItem`
+* `Remove-DomStorageItem`
+* `Clear-DomStorage`
+* `Register-DomStorageBinding`
 
 `PSWasmEnableWeb=false` removes browser HTTP command coverage:
 
