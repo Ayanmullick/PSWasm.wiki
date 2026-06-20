@@ -4,6 +4,13 @@ PSWasm includes a browser-safe subset of Az-style authentication commands for st
 
 This is not managed identity support. Browser static apps cannot use a managed identity directly because there is no trusted server-side identity boundary in the user's browser. The implemented shape is public-client, user-interactive authentication through the browser.
 
+The command shape is modeled after the Az.Accounts command files in the Azure PowerShell repository:
+
+* [`ConnectAzureRmAccount.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Account/ConnectAzureRmAccount.cs)
+* [`GetAzureRmAccessToken.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Token/GetAzureRmAccessToken.cs)
+* [`GetAzureRMContext.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Context/GetAzureRMContext.cs)
+* [`DisconnectAzureRmAccount.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Account/DisconnectAzureRmAccount.cs)
+
 ## Command Surface
 
 | Command | Purpose |
@@ -38,6 +45,10 @@ $Token.Account
 ```
 
 `Connect-AzAccount` may redirect the browser to Microsoft Entra sign-in. After the redirect returns to the page, running the script again can use the cached browser account.
+
+After `Connect-AzAccount` runs once, PSWasm persists the public client configuration in browser storage. `Get-AzContext` and `Get-AzAccessToken` can rebuild the browser MSAL client from that configuration and recover the active account from the browser token cache. This is the browser-safe equivalent of Az.Accounts loading the saved profile/token cache when a new terminal session starts.
+
+Only public-client configuration is stored by PSWasm. The token cache is owned by MSAL.js and browser storage. Use `Disconnect-AzAccount` to clear PSWasm's stored public-client configuration and start the browser sign-out flow.
 
 `Get-AzAccessToken -ResourceUrl` maps the resource URL to a browser delegated scope by appending `/user_impersonation`. For example:
 
