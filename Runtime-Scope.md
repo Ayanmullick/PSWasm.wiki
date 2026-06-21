@@ -13,9 +13,9 @@ The first runtime supports:
 * variable assignment plus browser-safe automatic and preference variable subsets
 * parallel variable assignment such as `$Name,$Env,$Location = 'AzReport','Dev','NorthCentralUS'`
 * arrays with comma literals, `@(...)`, ranges, indexing, negative indexes, and `Count` / `Length`
-* hashtable literals with key indexing and `Count` / `Keys` / `Values`
+* hashtable literals with literal and computed keys, key indexing, and `Count` / `Keys` / `Values`
 * splatting with hashtables, arrays, `$PSBoundParameters`, and `$args`
-* expandable strings such as `"Hello $Name"` and `"Hello ${Name}"`, plus common PowerShell backtick escapes such as `` `n``
+* expandable strings such as `"Hello $Name"`, `"Hello ${Name}"`, and `"Bearer $($Token.Token)"`, plus common PowerShell backtick escapes such as `` `n``
 * PowerShell region comments such as `#region` and `#endregion`
 * script blocks with `$_` and `$PSItem` for browser-safe pipeline commands
 * `if` / `elseif` / `else`
@@ -30,6 +30,7 @@ The first runtime supports:
 * `$env:Name` lookup through a browser-provided environment map
 * browser-safe common parameter handling for stream preferences and variable capture
 * arithmetic expressions with PowerShell-style precedence and parentheses
+* compound assignments such as `$sum += $_`, `$text += 'suffix'`, and `$array += 4`
 * grouped assignment expressions such as `($var = 1 + 2)`
 * postfix variable statements such as `$i++` and `$i--`
 * pipeline chain operators `&&` and `||`

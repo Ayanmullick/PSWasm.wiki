@@ -7,7 +7,7 @@ PSWasm supports a useful browser-safe subset of PowerShell language syntax. The 
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, postfix variable statements, and null coalescing: `($var = value)`, `$var++`, `$var--`, `??`
+* grouped assignment, compound assignment, postfix variable statements, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `??`
 * logical and bitwise: `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
@@ -25,6 +25,34 @@ The browser-safe regular expression subset uses the .NET regex engine and includ
 * `Select-String` / `sls` with `-Pattern`, `-InputObject`, `-CaseSensitive`, `-NotMatch`, and `-AllMatches`
 
 PSWasm does not expose the static `[regex]` type, file-backed `Select-String`, full `MatchInfo` formatting, or every .NET regex option yet.
+
+## Expandable Strings
+
+Double-quoted strings support variable expansion, braced variable expansion, environment variable expansion, and `$()` subexpressions:
+
+```powershell
+$Token = @{Token='abc123'}
+"Bearer $($Token.Token)"
+"Trimmed=$((Write-Output ' abc ').Trim())"
+```
+
+Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior.
+
+## Hashtables
+
+Hashtable literals support bareword, quoted, variable, and parenthesized expression keys:
+
+```powershell
+$ClientKey = '#client-id'
+$Map = @{
+    Name = 'PSWasm'
+    '#tenant-id' = 'tenant'
+    $ClientKey = 'client'
+    ('#' + 'region') = 'NorthCentralUS'
+}
+```
+
+Hashtable values can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
 
 ## Splatting
 
@@ -114,6 +142,7 @@ $table.Count
 $table.Keys | Sort-Object
 
 1..4 | Where-Object { $_ -gt 2 } | ForEach-Object { $_ * 10 }
+1..3 | ForEach-Object -Begin { 'begin' } -Process { $_ * 2 } -End { 'end' }
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object -ExpandProperty Name
 @{Name='browser'; Value=42} | ConvertTo-Json -Compress
 '{"Name":"json","Value":7}' | ConvertFrom-Json | Select-Object -ExpandProperty Name
@@ -126,4 +155,3 @@ csv,8' | ConvertFrom-Csv | Select-Object -ExpandProperty Name
 @('b','a','b') | Group-Object | Sort-Object Name
 @{Name='one'; Value=1} | Out-String
 ```
-
