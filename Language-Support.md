@@ -29,7 +29,7 @@ The browser-safe cast subset accepts common primitive type literals and primitiv
 ('bad' -as [int]) ?? 'not convertible'
 ```
 
-Supported scalar cast names include `string`, `bool`, `int`, `long`, `double`, `decimal`, `byte`, and `object`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`. Casts and type operators are intentionally allowlisted; arbitrary .NET type construction and reflection are outside the browser-safe scope.
+Supported scalar cast names include `string`, `bool`, `switch`, `int`, `long`, `double`, `decimal`, `byte`, and `object`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`. Casts and type operators are intentionally allowlisted; arbitrary .NET type construction and reflection are outside the browser-safe scope.
 
 ## Regular Expressions
 
@@ -127,9 +127,9 @@ Add-Prefix -Text 'browser'
 function Add-Suffix {
     param(
         [Parameter(Mandatory)][string]$Text = 'browser',
-        [ValidateSet('Dev','Prod')]$Suffix = ($Text + '-suffix')
+        [ValidateSet('Dev','Prod')]$Environment = 'Dev'
     )
-    "$Text-$Suffix"
+    "$Text-$Environment"
 }
 
 $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Name-$Suffix; extra=$($args.Count)" }
@@ -137,7 +137,7 @@ $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Nam
 1..2 | % { param($item) 'item:' + $item }
 ```
 
-Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Metadata attributes and type literals are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding, validation attributes, or full PowerShell type conversion in this browser-safe subset. Dynamic parameters are not included yet.
+Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Primitive parameter types use the browser-safe cast allowlist above, including `[switch]` parameters as boolean switch values. Simple literal `[ValidateSet(...)]` values are enforced case-insensitively. Other metadata attributes are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding or advanced validation attributes in this browser-safe subset. Dynamic parameters are not included yet.
 
 The browser-safe call operator invokes script blocks, supports simple `param(...)` binding and `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
 
