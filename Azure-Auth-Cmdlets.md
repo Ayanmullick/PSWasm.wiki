@@ -100,6 +100,21 @@ Invoke-WebRequest -Uri $Uri -Headers $Headers
 
 Some data-plane services require a service-specific authorization header shape rather than a plain `Bearer` header. In those cases, use the returned `$Token.Token` with that service's documented browser-safe REST header requirements.
 
+## MSAL.js Dependency
+
+MSAL.js is not a dependency of the whole PSWasm runtime. It is a dependency of the browser-safe Azure auth command surface:
+
+* `Connect-AzAccount`
+* `Get-AzContext`
+* `Get-AzAccessToken`
+* `Disconnect-AzAccount`
+
+The dependency is intentionally hidden behind PowerShell-shaped cmdlets. A page author imports the `AzAuth` or `full` PSWasm flavor and writes PowerShell, not hand-written MSAL JavaScript.
+
+The reason this bridge exists is that browser interactive Entra authentication is a browser-native public-client flow. Redirect handling, popup/redirect sign-in, account discovery, silent token acquisition, and browser token cache ownership must happen in browser storage and browser JavaScript. PSWasm keeps the user-facing command layer in C#, then delegates those browser-native operations to the internal MSAL.js bridge.
+
+This is different from desktop Az.Accounts, where the module can use desktop .NET identity libraries, encrypted local profile/token persistence, and terminal-oriented authentication flows. A static browser page has no trusted server process, no managed identity boundary, and no confidential client secret.
+
 ## Security Boundary
 
 The browser package is for user-delegated access. A public SPA client id is not a secret. Do not put client secrets, certificates, storage keys, or other confidential credentials in static HTML, JavaScript, or `.ps1` files.
