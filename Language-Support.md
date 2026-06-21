@@ -50,9 +50,12 @@ $Map = @{
     $ClientKey = 'client'
     ('#' + 'region') = 'NorthCentralUS'
 }
+
+$Object = [pscustomobject]@{ Name = 'PSWasm'; Value = 42 }
+$Ordered = [ordered]@{ First = 'one'; Second = 'two' }
 ```
 
-Hashtable values can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
+Hashtable values and browser-safe typed hashtable literals can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
 
 ## Splatting
 
@@ -103,7 +106,13 @@ function Add-Prefix($Text) {
     "pre-$Text"
 }
 Add-Prefix -Text 'browser'
+
+$script = { 'called:' + ($args -join ',') }
+& $script 'a' 'b'
+1..2 | & { $input | % { 'item:' + $_ } }
 ```
+
+The browser-safe call operator invokes script blocks, supports `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
 
 ## Error Handling
 
@@ -142,6 +151,7 @@ $table.Count
 $table.Keys | Sort-Object
 
 1..4 | Where-Object { $_ -gt 2 } | ForEach-Object { $_ * 10 }
+1..4 | ? { $_ -gt 2 } | % { $_ * 10 }
 1..3 | ForEach-Object -Begin { 'begin' } -Process { $_ * 2 } -End { 'end' }
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object -ExpandProperty Name
 @{Name='browser'; Value=42} | ConvertTo-Json -Compress
