@@ -3,6 +3,7 @@
 * [[Language Support|Language-Support]]
 * [[Browser Commands|Browser-Commands]]
 * [[DOM Cmdlets|DOM-Cmdlets]]
+  * [[DOM Cmdlet Reference|DOM-Cmdlet-Reference]]
 * [[Azure Auth Cmdlets|Azure-Auth-Cmdlets]]
 * [[Browser Usage|Browser-Usage]]
 * [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]]
