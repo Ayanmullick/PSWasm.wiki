@@ -14,6 +14,23 @@ The browser-safe operator set currently includes:
 * collection/string helpers: `-contains`, `-notcontains`, `-in`, `-notin`, `-join`, `-split`, `-f`
 * pipeline chain: `&&`, `||`
 
+## Primitive Casts
+
+The browser-safe cast subset accepts common primitive type literals and primitive arrays:
+
+```powershell
+[int]'42'
+[string]123
+[bool]0
+[string[]]@(1,2) -join ':'
+[Convert]::ToBase64String([byte[]]@(65,66))
+'abc' -is [string]
+'42' -as [int]
+('bad' -as [int]) ?? 'not convertible'
+```
+
+Supported scalar cast names include `string`, `bool`, `int`, `long`, `double`, `decimal`, `byte`, and `object`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`. Casts and type operators are intentionally allowlisted; arbitrary .NET type construction and reflection are outside the browser-safe scope.
+
 ## Regular Expressions
 
 The browser-safe regular expression subset uses the .NET regex engine and includes:
@@ -68,7 +85,7 @@ The browser-safe splatting subset includes:
 * forwarding script-function parameters with `@PSBoundParameters`
 * forwarding unbound positional arguments with `@args`
 
-PSWasm does not include advanced-function metadata such as `CmdletBinding`, DSC resources, or native command splatting behavior.
+PSWasm accepts common script/function metadata attributes such as `[CmdletBinding()]` and `[OutputType(...)]` before `param(...)` blocks, but treats them as browser-safe authoring metadata rather than enforcing advanced-function behavior. DSC resources and native command splatting behavior are outside the browser-safe scope.
 
 ## Control Flow and Functions
 
@@ -107,12 +124,22 @@ function Add-Prefix($Text) {
 }
 Add-Prefix -Text 'browser'
 
-$script = { 'called:' + ($args -join ',') }
+function Add-Suffix {
+    param(
+        [Parameter(Mandatory)][string]$Text = 'browser',
+        [ValidateSet('Dev','Prod')]$Suffix = ($Text + '-suffix')
+    )
+    "$Text-$Suffix"
+}
+
+$script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Name-$Suffix; extra=$($args.Count)" }
 & $script 'a' 'b'
-1..2 | & { $input | % { 'item:' + $_ } }
+1..2 | % { param($item) 'item:' + $item }
 ```
 
-The browser-safe call operator invokes script blocks, supports `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
+Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Metadata attributes and type literals are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding, validation attributes, or full PowerShell type conversion in this browser-safe subset. Dynamic parameters are not included yet.
+
+The browser-safe call operator invokes script blocks, supports simple `param(...)` binding and `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
 
 ## Error Handling
 
