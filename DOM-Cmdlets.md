@@ -16,27 +16,29 @@ The ergonomics are informed by PowerShell Universal's app interaction model, esp
 
 Session commands:
 
-* `New-DomSession`
-* `Get-DomSession`
-* `Remove-DomSession`
+* [[New-DomSession]]
+* [[Get-DomSession]]
+* [[Remove-DomSession]]
 
 Interaction commands:
 
-* `Get-DomText`
-* `Set-DomText`
-* `Get-DomValue`
-* `Set-DomProperty`
-* `Register-DomEvent`
+* [[Get-DomText]]
+* [[Set-DomText]]
+* [[Get-DomValue]]
+* [[Set-DomProperty]]
+* [[Register-DomEvent]]
 
 Storage commands:
 
-* `Get-DomStorageItem`
-* `Set-DomStorageItem`
-* `Remove-DomStorageItem`
-* `Clear-DomStorage`
-* `Register-DomStorageBinding`
+* [[Get-DomStorageItem]]
+* [[Set-DomStorageItem]]
+* [[Remove-DomStorageItem]]
+* [[Clear-DomStorage]]
+* [[Register-DomStorageBinding]]
 
 `New-DomSession` creates a browser DOM context handle with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction and storage commands use the browser host bridge to query, update, and bind matching DOM elements.
+
+The linked command pages use a PowerShell-style reference shape with syntax, parameters, inputs, outputs, notes, and related links. They are hand-authored for now because these cmdlets are PSWasm-specific and do not have source cmdlet help in Microsoft PowerShell.
 
 ## Binding Existing HTML
 
