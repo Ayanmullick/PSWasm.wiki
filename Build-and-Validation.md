@@ -31,39 +31,39 @@ publish/wwwroot
 Browser payload optimization uses feature-gated publish flavors. The default browser host is still the full runtime. For clean flavor outputs and size measurements:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto,dom-web-azure-auth
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full
 ```
 
 The helper produces package-shaped flavor outputs by default and removes the BrowserHost demo `index.html` / sample `.ps1` files. Pass `-IncludeSampleHost` when a runnable demo page is intentionally needed.
 
-For a static page that needs DOM binding, `Invoke-WebRequest`, and browser-safe HMAC/Base64/URI helper coverage:
+For a static page that needs DOM binding and `Invoke-WebRequest`:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-crypto
+.\tools\Publish-BrowserFlavors.ps1 -Flavor web
 ```
 
-For a static page that needs DOM binding, `Invoke-WebRequest`, and user-delegated Entra access tokens:
+For a static page that needs DOM binding, `Invoke-WebRequest`, browser-safe crypto helpers, and user-delegated Entra access tokens:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-azure-auth
+.\tools\Publish-BrowserFlavors.ps1 -Flavor AzAuth
 ```
 
-To produce host-ready flavor folders such as `/dom-web-crypto/app.js` and `/v0.1.0/dom-web-crypto/app.js`:
+To produce host-ready flavor folders such as `/web/app.js` and `/v0.1.0/web/app.js`:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto,dom-web-azure-auth -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
 ```
 
 The direct publish form is:
 
 ```powershell
-dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserFlavors\dom-web-crypto /p:UseAppHost=false /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=true
+dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserFlavors\web /p:UseAppHost=false /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false
 ```
 
 Measure any published browser payload:
 
 ```powershell
-.\tools\Measure-BrowserPayload.ps1 -Path .\artifacts\BrowserFlavors\dom-web-crypto\wwwroot -SummaryOnly
+.\tools\Measure-BrowserPayload.ps1 -Path .\artifacts\BrowserFlavors\web\wwwroot -SummaryOnly
 ```
 
 See [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] for flavor intent and static-app consumption shape.
@@ -93,7 +93,7 @@ dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r bro
 When browser package size or feature gating changes, publish and measure clean flavors:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto,dom-web-azure-auth -HostedRoot .\artifacts\BrowserFlavorHosted -HostedVersion v-local -NoRestore
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -HostedRoot .\artifacts\BrowserFlavorHosted -HostedVersion v-local -NoRestore
 ```
 
 Run package-shape, hosted URL shape, and feature-gating smoke checks:
@@ -151,17 +151,17 @@ This repo deploys the browser host with GitHub Actions. After the workflow succe
 The Pages artifact also includes hosted flavor loaders:
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/web/app.js"></script>
 ```
 
 For browser-safe user-delegated Entra auth:
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-azure-auth/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/AzAuth/app.js"></script>
 ```
 
 Manual Pages workflow runs can set `hosted_version`, for example `v0.1.0`, to publish a stable versioned loader:
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>
 ```

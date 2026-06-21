@@ -48,20 +48,20 @@ Static pages can import a hosted trimmed runtime flavor when they do not want to
 
 ```html
 <script type="pwsh" src="./sample.ps1"></script>
-<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/web/app.js"></script>
 ```
 
 For stable production consumption, prefer a versioned path when one is published:
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>
 ```
 
-Use `dom-web-azure-auth` when the page needs DOM interaction, `Invoke-WebRequest`, and user-delegated Entra access tokens:
+Use `AzAuth` when the page needs DOM interaction, `Invoke-WebRequest`, browser-safe crypto helpers, and user-delegated Entra access tokens:
 
 ```html
 <script type="pwsh" src="./app.ps1"></script>
-<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-azure-auth/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/AzAuth/app.js"></script>
 ```
 
 The hosted loader and its `_framework/**` assets are flavor-specific and version-specific. Do not mix `app.js` from one flavor or version with framework assets from another.
@@ -115,4 +115,4 @@ If a static host or CodePen keeps an old browser bundle in cache after a new dep
 
 The static browser package must include `app.js` and the matching `_framework/**` assets together. Include `app.d.ts` when JavaScript editor help is useful. Azure Static Web Apps only cares about the final static output folder; it does not care whether those files arrived through GitHub Pages, a local copy step, npm, or another static packaging flow.
 
-Use [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] when a static app should publish a smaller browser flavor such as `dom-web-crypto` instead of the full hosted loader.
+Use [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] when a static app should publish a smaller browser flavor such as `web` or `AzAuth` instead of the full hosted loader.

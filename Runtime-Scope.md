@@ -76,7 +76,7 @@ The browser-safe common parameter subset includes:
 
 ## Browser-Safe .NET Allowlist
 
-This allowlist is enabled in the default/full and `crypto` / `dom-crypto` browser flavors.
+This allowlist is enabled in the default/full and `AzAuth` browser flavors.
 
 The browser-safe .NET type/member subset includes:
 

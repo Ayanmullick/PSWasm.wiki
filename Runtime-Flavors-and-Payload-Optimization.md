@@ -23,31 +23,24 @@ The default remains the full browser host:
 
 Named flavor intent:
 
-| Flavor | DOM | Web Request | Crypto/Text Helpers | Azure Auth | Use When |
-| --- | --- | --- | --- | --- | --- |
-| `core` | off | off | off | off | The page only needs parser/runtime/basic commands. |
-| `dom` | on | off | off | off | The page needs `New-DomSession`, DOM event binding, DOM read/write commands, or browser storage binding. |
-| `crypto` | off | off | on | off | The page needs `[Convert]`, `[Text.Encoding]`, `[System.Security.Cryptography.HMACSHA256]`, or `[Uri]`, but not DOM commands or HTTP. |
-| `web` | off | on | off | off | The page needs `Invoke-WebRequest`, but not DOM commands or PSWasm's crypto/text bridge. |
-| `azure-auth` | off | off | off | on | The page only needs user-delegated browser Entra auth commands. |
-| `dom-crypto` | on | off | on | off | The page needs DOM interaction and signing helpers, but not browser HTTP from PSWasm. |
-| `dom-web` | on | on | off | off | The page needs DOM interaction and `Invoke-WebRequest`, but not crypto helpers. |
-| `web-crypto` | off | on | on | off | The page needs `Invoke-WebRequest` and crypto/text helpers, but not DOM commands. |
-| `web-azure-auth` | off | on | off | on | The page needs `Invoke-WebRequest` and user-delegated Entra tokens, but not DOM commands. |
-| `dom-web-crypto` | on | on | on | off | The page needs DOM interaction, `Invoke-WebRequest`, and browser-safe signing helpers. |
-| `dom-web-azure-auth` | on | on | off | on | The page needs DOM interaction, `Invoke-WebRequest`, and user-delegated Entra tokens. |
-| `dom-web-crypto-azure-auth` | on | on | on | on | The page needs all current optional browser-safe features. |
-| `full` | on | on | on | on | Same current full browser host behavior. |
+| Flavor | DOM | Web Request | Crypto/Text Helpers | Azure Auth | Raw Size | Expected Transfer Size | Use When |
+| --- | --- | --- | --- | --- | ---: | ---: | --- |
+| `core` | off | off | off | off | 3.65 MB | 1.16 MB | The page only needs parser/runtime/basic commands. |
+| `web` | on | on | off | off | 4.06 MB | 1.30 MB | The page needs DOM interaction, browser storage binding, and `Invoke-WebRequest`. |
+| `AzAuth` | on | on | on | on | 4.09 MB | 1.31 MB | The page needs DOM interaction, `Invoke-WebRequest`, browser-safe signing helpers, and user-delegated Entra tokens. |
+| `full` | on | on | on | on | 4.09 MB | 1.31 MB | Same current full browser host behavior. |
 
-For a static page that binds form events and sends signed browser-safe web requests, use `dom-web-crypto`.
-For a static page that binds form events and sends user-delegated Entra requests, use `dom-web-azure-auth`.
+Sizes are release-build smoke baselines measured with `tests/BrowserFlavorSmoke`. Treat them as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
+
+Use `web` for ordinary static web app UI and HTTP calls.
+Use `AzAuth` for Azure user-authenticated browser apps. `AzAuth` includes the browser-safe crypto/text helper bridge.
 
 ## Publish Clean Flavors
 
 Use the helper to publish clean output folders and measure each payload:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom,crypto,web,dom-web-crypto,dom-web-azure-auth
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full
 ```
 
 The output is written under:
@@ -67,13 +60,13 @@ Pass `-IncludeSampleHost` only when you intentionally want to keep the sample ho
 For a single flavor:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor dom-web-crypto
+.\tools\Publish-BrowserFlavors.ps1 -Flavor web
 ```
 
 To create folders that can be served directly from a static host:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,dom-web-crypto,dom-web-azure-auth -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
 ```
 
 That produces this host-ready shape:
@@ -84,11 +77,15 @@ artifacts/HostedBrowserFlavors/
     app.js
     app.d.ts
     _framework/
-  dom-web-crypto/
+  web/
     app.js
     app.d.ts
     _framework/
-  dom-web-azure-auth/
+  AzAuth/
+    app.js
+    app.d.ts
+    _framework/
+  full/
     app.js
     app.d.ts
     _framework/
@@ -97,11 +94,15 @@ artifacts/HostedBrowserFlavors/
       app.js
       app.d.ts
       _framework/
-    dom-web-crypto/
+    web/
       app.js
       app.d.ts
       _framework/
-    dom-web-azure-auth/
+    AzAuth/
+      app.js
+      app.d.ts
+      _framework/
+    full/
       app.js
       app.d.ts
       _framework/
@@ -112,7 +113,7 @@ The unversioned flavor folders are convenient aliases. Versioned folders are bet
 For raw `dotnet publish` use:
 
 ```powershell
-dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserFlavors\dom-web-crypto /p:UseAppHost=false /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=true
+dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserFlavors\web /p:UseAppHost=false /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false
 ```
 
 Raw `dotnet publish` keeps the BrowserHost demo files. For static app consumption, copy only `app.js`, `app.d.ts`, and `_framework/**` from the selected flavor output.
@@ -122,7 +123,7 @@ Raw `dotnet publish` keeps the BrowserHost demo files. For static app consumptio
 Measure a published `wwwroot`:
 
 ```powershell
-.\tools\Measure-BrowserPayload.ps1 -Path .\artifacts\BrowserFlavors\dom-web-crypto\wwwroot
+.\tools\Measure-BrowserPayload.ps1 -Path .\artifacts\BrowserFlavors\web\wwwroot
 ```
 
 The measurement reports both:
@@ -132,18 +133,6 @@ The measurement reports both:
 
 Use a clean publish folder for size comparisons. Reusing an old publish folder can leave stale hashed `.wasm` and `.dat` files behind, which makes the folder look larger than the files a clean page actually references.
 
-## Current Smoke Baseline
-
-The current browser flavor smoke test gives this baseline for the degree of optimization to expect:
-
-| Flavor | Raw Size | Expected Transfer Size |
-| --- | ---: | ---: |
-| `core` | 3.64 MB | 1.16 MB |
-| `dom-web-crypto` | 4.06 MB | 1.31 MB |
-| `dom-web-azure-auth` | 4.06 MB | 1.30 MB |
-
-Treat these numbers as a release-build reference point, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
-
 ## Validate Flavor Packaging
 
 Run the browser flavor smoke test after changing feature flags, publish shape, or package-size behavior:
@@ -152,8 +141,7 @@ Run the browser flavor smoke test after changing feature flags, publish shape, o
 .\tests\BrowserFlavorSmoke\Invoke-BrowserFlavorSmoke.ps1 -NoRestore
 ```
 
-The smoke test verifies core flavor command exclusions, package-only output shape, and expected framework assets for `core` and `dom-web-crypto`.
-It also verifies the package shape for `dom-web-azure-auth`.
+The smoke test verifies command exclusions, package-only output shape, expected framework assets, hosted folder shape, and auth bridge presence for `core`, `web`, `AzAuth`, and `full`.
 
 ## What Each Flag Removes
 
@@ -215,13 +203,13 @@ When PSWasm is hosted separately, import the selected flavor directly:
 
 ```html
 <script type="pwsh" src="./sample.ps1"></script>
-<script type="module" src="https://ayanmullick.github.io/PSWasm/dom-web-crypto/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/web/app.js"></script>
 ```
 
 For stable production consumption, use a versioned path when one is published:
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/dom-web-crypto/app.js"></script>
+<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>
 ```
 
 Each hosted `app.js` must be served beside its own matching `_framework/**` folder. Do not mix `app.js` from one flavor or version with `_framework/**` assets from another flavor or version.
