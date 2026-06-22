@@ -28,6 +28,7 @@ The browser-safe DOM command set includes:
 * `Remove-DomSession`
 * `Get-DomText`
 * `Set-DomText`
+* `Set-DomHtml`
 * `Get-DomValue`
 * `Set-DomProperty`
 * `Register-DomEvent`
@@ -102,6 +103,7 @@ The browser-safe object pipeline command set includes:
 
 * `ConvertFrom-Json`
 * `ConvertFrom-Csv`
+* `ConvertTo-Html`
 * `ConvertTo-Json`
 * `Format-List`
 * `Format-Table`
@@ -116,3 +118,11 @@ The browser-safe object pipeline command set includes:
 * `Where-Object`
 
 The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` are also registered.
+
+`ConvertTo-Html` follows the PowerShell command shape for object-to-HTML string generation. The browser-safe subset supports pipeline or `-InputObject`, `-Property`, `-Fragment`, `-Title`, `-Head`, `-Body`, `-PreContent`, and `-PostContent`; it generates table output and HTML-encodes object values. See the Microsoft command reference for the full desktop/server command surface: https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html
+
+When a static page should render generated markup, keep rendering explicit:
+
+```powershell
+$Rows | ConvertTo-Html -Fragment -Property Id,Name,Status | Set-DomHtml '#output'
+```

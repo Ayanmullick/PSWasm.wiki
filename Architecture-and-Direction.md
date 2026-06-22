@@ -52,19 +52,22 @@ See [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optim
 
 `New-DomSession`, `Get-DomSession`, and `Remove-DomSession` create and manage in-memory DOM session handles.
 
+The browser-safe DOM primitive layer is intentionally small: bind behavior to existing static HTML, handle events, read/write element state, render explicit markup, and persist non-secret browser state without becoming a full component framework.
+
 The first browser-safe DOM interaction commands are also implemented:
 
 * `Get-DomText`
 * `Set-DomText`
+* `Set-DomHtml`
 * `Get-DomValue`
 * `Set-DomProperty`
 * `Register-DomEvent`
 
-These commands bind PowerShell script blocks to existing static HTML, read form values, write text, and set browser-safe DOM properties through the BrowserHost bridge. The ergonomics are informed by PowerShell Universal's script-block interaction model, but PSWasm runs browser-local in a static page without a PowerShell server process.
+These commands bind PowerShell script blocks to existing static HTML, read form values, write text, render explicit markup, and set browser-safe DOM properties through the BrowserHost bridge. The ergonomics are informed by PowerShell Universal's script-block interaction model, but PSWasm runs browser-local in a static page without a PowerShell server process.
 
 See [[DOM Cmdlets|DOM-Cmdlets]] for the command surface, event flow, `$EventData`, and safety boundary.
 
-Future browser-safe DOM commands should remain generic. Likely additions include `Set-DomValue`, `Set-DomHtml`, and focused element/query helpers where they stay browser-safe and PowerShell-shaped.
+Future browser-safe DOM commands should remain generic. Likely additions include `Set-DomValue`, `Get-DomProperty`, `Unregister-DomEvent`, and `Unregister-DomStorageBinding` where they stay browser-safe and PowerShell-shaped.
 
 ## Authoring Module Direction
 

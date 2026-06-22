@@ -29,6 +29,7 @@ The first runtime supports:
 * `byte[]` values preserved across assignment, method calls, indexing, and `Count` / `Length`
 * `$env:Name` lookup through a browser-provided environment map
 * browser-safe common parameter handling for stream preferences and variable capture
+* browser-safe `ConvertTo-Html` table generation for object output
 * arithmetic expressions with PowerShell-style precedence and parentheses
 * compound assignments such as `$sum += $_`, `$text += 'suffix'`, and `$array += 4`
 * grouped assignment expressions such as `($var = 1 + 2)`
