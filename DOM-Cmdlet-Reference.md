@@ -78,6 +78,8 @@ A DOM session record with `Id`, `Name`, `Target`, `State`, and `SessionType`. `S
 
 The session record is a browser-safe PSWasm record, not a live JavaScript DOM object. Use DOM cmdlets to read, write, and bind elements.
 
+---
+
 ## Get-DomSession
 
 ### Synopsis
@@ -118,6 +120,8 @@ None. Pipeline input is not currently part of the documented contract.
 ### Outputs
 
 DOM session records with `Id`, `Name`, `Target`, `State`, and `SessionType`.
+
+---
 
 ## Remove-DomSession
 
@@ -169,6 +173,8 @@ None.
 
 Current DOM event and storage binding registrations are browser host registrations. `Remove-DomSession` removes the PSWasm session record; it is not an unregister command for event listeners.
 
+---
+
 ## Get-DomText
 
 ### Synopsis
@@ -207,6 +213,8 @@ String values containing each matching element's text content.
 ### Notes
 
 This command requires a browser DOM host. It fails in runtimes that were created without DOM host support.
+
+---
 
 ## Set-DomText
 
@@ -254,6 +262,8 @@ None.
 
 Use `Set-DomText` for safe text output. It does not inject HTML or run script.
 
+---
+
 ## Get-DomValue
 
 ### Synopsis
@@ -293,6 +303,8 @@ None. Pipeline input is not currently part of the documented contract.
 ### Outputs
 
 String values from matching DOM elements.
+
+---
 
 ## Set-DomProperty
 
@@ -339,6 +351,8 @@ None.
 ### Notes
 
 This command writes DOM properties, not attributes. Use browser property names such as `Value`, `Disabled`, or `Checked`.
+
+---
 
 ## Register-DomEvent
 
@@ -413,6 +427,8 @@ The event snapshot includes `Type`, `Target`, `CurrentTarget`, `Value`, and `Val
 
 There is no unregister cmdlet yet. Event registrations live for the current page/runtime lifetime.
 
+---
+
 ## Get-DomStorageItem
 
 ### Synopsis
@@ -455,6 +471,8 @@ String values for keys that exist.
 ### Notes
 
 Browser storage values are strings. Do not store secrets, tokens, account keys, or password values in browser storage.
+
+---
 
 ## Set-DomStorageItem
 
@@ -499,6 +517,8 @@ None.
 
 Browser storage values are origin-scoped strings. Do not store secrets, tokens, account keys, or password values in browser storage.
 
+---
+
 ## Remove-DomStorageItem
 
 ### Synopsis
@@ -535,6 +555,8 @@ None. Pipeline input is not currently part of the documented contract.
 ### Outputs
 
 None.
+
+---
 
 ## Clear-DomStorage
 
@@ -574,6 +596,8 @@ None.
 ### Notes
 
 This command clears the selected browser storage area for the current origin, not only keys created by PSWasm. Prefer `Remove-DomStorageItem` when removing a known key.
+
+---
 
 ## Register-DomStorageBinding
 
@@ -641,3 +665,5 @@ A DOM storage binding registration record with `Id`, `SessionId`, `SessionName`,
 Registration first restores stored values into matching elements when values exist. It then attaches event listeners so future edits update browser storage.
 
 Do not bind secrets, tokens, account keys, or password fields to browser storage.
+
+---
