@@ -123,6 +123,12 @@ The browser-safe object pipeline command set includes:
 
 The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` are also registered.
 
+`Where-Object` supports script-block filters and the common property comparison shape, such as `Where-Object Status -eq Running`, `Where-Object Name -like 'web*'`, and truthy property filters such as `Where-Object Enabled`.
+
+`ForEach-Object` supports script-block filters, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
+
+`Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks.
+
 `ConvertTo-Html` follows the PowerShell command shape for object-to-HTML string generation. The browser-safe subset supports pipeline or `-InputObject`, `-Property`, `-Fragment`, `-Title`, `-Head`, `-Body`, `-PreContent`, and `-PostContent`; it generates table output and HTML-encodes object values. See the Microsoft command reference for the full desktop/server command surface: https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html
 
 When a static page should render generated markup, keep rendering explicit:

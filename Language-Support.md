@@ -198,8 +198,14 @@ $table.Keys | Sort-Object
 
 1..4 | Where-Object { $_ -gt 2 } | ForEach-Object { $_ * 10 }
 1..4 | ? { $_ -gt 2 } | % { $_ * 10 }
+@(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Where-Object Value -ge 2 | Select-Object -ExpandProperty Name
+@(@{Name='one'; Enabled=$false}, @{Name='two'; Enabled=$true}) | Where-Object Enabled | Select-Object -ExpandProperty Name
 1..3 | ForEach-Object -Begin { 'begin' } -Process { $_ * 2 } -End { 'end' }
+@(' alpha ',' beta ') | ForEach-Object Trim
+@(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | ForEach-Object Name
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object -ExpandProperty Name
+@(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object @{Name='Label';Expression={$_.Name.ToUpperInvariant()}},@{Name='Next';Expression={$_.Value + 1}}
+@(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object N*
 @{Name='browser'; Value=42} | ConvertTo-Json -Compress
 '{"Name":"json","Value":7}' | ConvertFrom-Json | Select-Object -ExpandProperty Name
 'Name,Value

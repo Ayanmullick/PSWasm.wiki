@@ -26,6 +26,7 @@ Remove-DomSession Main
 ```
 
 The import runs the PowerShell blocks at runtime and inserts a `<pre class="pswasm-output">` output block after each script. Normal HTML between scripts, such as `<hr>`, is still rendered by the browser.
+For DOM-only script blocks that update existing page elements directly, use `data-pswasm-output="none"` to suppress the generated success output block while still showing runtime failures.
 
 Inline PowerShell blocks share one PSWasm runtime session by default. Variables, functions, preferences, `$Error`, and DOM session handles created in an earlier block are available to later blocks.
 
