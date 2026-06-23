@@ -26,9 +26,9 @@ Named flavor intent:
 | Flavor | DOM | Web Request | Crypto/Text Helpers | Azure Auth | Raw Size | Expected Transfer Size | Use When |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
 | `core` | off | off | off | off | 3.71 MB | 1.17 MB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
-| `web` | on | on | off | off | 4.10 MB | 1.31 MB | The page needs DOM interaction, browser storage binding, and `Invoke-WebRequest`. |
-| `AzAuth` | on | on | on | on | 4.13 MB | 1.33 MB | The page needs DOM interaction, `Invoke-WebRequest`, browser-safe signing helpers, and user-delegated Entra tokens. |
-| `full` | on | on | on | on | 4.13 MB | 1.33 MB | Same current full browser host behavior. |
+| `web` | on | on | off | off | 4.10 MB | 1.32 MB | The page needs DOM interaction, browser storage binding, and `Invoke-WebRequest`. |
+| `AzAuth` | on | on | on | on | 4.14 MB | 1.33 MB | The page needs DOM interaction, `Invoke-WebRequest`, browser-safe signing helpers, and user-delegated Entra tokens. |
+| `full` | on | on | on | on | 4.14 MB | 1.33 MB | Same current full browser host behavior. |
 
 Sizes are release-build smoke baselines measured with `tests/BrowserFlavorSmoke`. Treat them as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 

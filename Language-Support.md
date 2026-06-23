@@ -55,6 +55,25 @@ $Token = @{Token='abc123'}
 
 Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior.
 
+## Parenthesized Command Expressions
+
+Parenthesized command and pipeline expressions can be used where an expression is expected:
+
+```powershell
+if ((Write-Output 'x') -eq 'x') {
+    'ok'
+}
+
+$Value = (Write-Output ' abc ').Trim()
+$Value
+
+if (('pipe' | Write-Output) -eq 'pipe') {
+    'pipeline ok'
+}
+```
+
+The command or pipeline output is captured from the success stream and then used as the expression value. This is intentionally browser-safe command execution; it does not add native process invocation.
+
 ## Hashtables
 
 Hashtable literals support bareword, quoted, variable, and parenthesized expression keys:

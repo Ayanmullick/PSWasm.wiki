@@ -18,8 +18,11 @@ Interaction commands:
 * [Set-DomText](#set-domtext)
 * [Set-DomHtml](#set-domhtml)
 * [Get-DomValue](#get-domvalue)
+* [Set-DomValue](#set-domvalue)
+* [Get-DomProperty](#get-domproperty)
 * [Set-DomProperty](#set-domproperty)
 * [Register-DomEvent](#register-domevent)
+* [Unregister-DomEvent](#unregister-domevent)
 
 Storage commands:
 
@@ -28,6 +31,7 @@ Storage commands:
 * [Remove-DomStorageItem](#remove-domstorageitem)
 * [Clear-DomStorage](#clear-domstorage)
 * [Register-DomStorageBinding](#register-domstoragebinding)
+* [Unregister-DomStorageBinding](#unregister-domstoragebinding)
 
 ## New-DomSession
 
@@ -357,6 +361,103 @@ String values from matching DOM elements.
 
 ---
 
+## Set-DomValue
+
+### Synopsis
+
+Sets the value property on an existing DOM form element.
+
+### Syntax
+
+```powershell
+Set-DomValue [-Selector] <string> [-Value] <object>
+<object> | Set-DomValue [-Selector] <string>
+```
+
+### Description
+
+`Set-DomValue` resolves a CSS selector and assigns the value to the matching element's `value` property. It is the PowerShell-shaped convenience command for updating existing inputs, textareas, and other value-bearing elements.
+
+For non-form properties or browser-specific property names, use `Set-DomProperty`.
+
+### Examples
+
+```powershell
+Set-DomValue '#name' 'PSWasm'
+```
+
+```powershell
+'NorthCentralUS' | Set-DomValue '#location'
+```
+
+### Parameters
+
+`-Selector` specifies the CSS selector for the target element. This parameter can be supplied positionally.
+
+`-Value` specifies the value to write to the element's `value` property. This parameter can be supplied positionally. When omitted, pipeline input is joined with line breaks and used as the value.
+
+### Inputs
+
+Objects or strings. Pipeline input is formatted as text and joined with line breaks before assigning the value.
+
+### Outputs
+
+None.
+
+### Notes
+
+`Set-DomValue` maps to the same browser property that `Get-DomValue` reads first. It does not set text content or HTML markup.
+
+---
+
+## Get-DomProperty
+
+### Synopsis
+
+Gets a browser DOM property from an existing element.
+
+### Syntax
+
+```powershell
+Get-DomProperty [-Selector] <string> [-Property] <string>
+Get-DomProperty [-Selector] <string> [-Name] <string>
+```
+
+### Description
+
+`Get-DomProperty` resolves a CSS selector and returns a browser DOM property from the matching element. Property names are normalized for browser property casing, so `Value` maps to `value` and `Disabled` maps to `disabled`.
+
+Use `Get-DomValue` or `Get-DomText` for the common form-value and text-content cases. Use `Get-DomProperty` as the low-level browser-aware read escape hatch.
+
+### Examples
+
+```powershell
+$Value = Get-DomProperty '#name' Value
+$Disabled = Get-DomProperty '#query-button' Disabled
+```
+
+### Parameters
+
+`-Selector` specifies the CSS selector for the target element. This parameter can be supplied positionally.
+
+`-Property` specifies the DOM property name. This parameter can be supplied positionally.
+
+`-Name` specifies the DOM property name. `-Name` is accepted as an alternative to `-Property`.
+
+### Inputs
+
+None. Pipeline input is not currently part of the documented contract.
+
+### Outputs
+
+The browser-safe value of the requested DOM property.
+
+### Notes
+
+This command reads DOM properties, not attributes. It requires a browser DOM host.
+
+---
+
 ## Set-DomProperty
 
 ### Synopsis
@@ -476,7 +577,58 @@ Inside the script block, `$EventData` contains a browser-safe event snapshot. Th
 
 The event snapshot includes `Type`, `Target`, `CurrentTarget`, `Value`, and `Values`. For forms, `Values` contains input, select, and textarea values keyed by `name` or `id`.
 
-There is no unregister cmdlet yet. Event registrations live for the current page/runtime lifetime.
+---
+
+## Unregister-DomEvent
+
+### Synopsis
+
+Unregisters browser DOM event handlers that were registered from PowerShell.
+
+### Syntax
+
+```powershell
+Unregister-DomEvent [-Id] <int[]>
+Unregister-DomEvent <DomEventRegistrationRecord>
+```
+
+### Description
+
+`Unregister-DomEvent` removes event listeners created by `Register-DomEvent`. Select a registration by id or pass the registration record returned by `Register-DomEvent`.
+
+This command is useful when a page rebinds behavior in a long-lived runtime session and should remove an earlier handler before adding another one.
+
+### Examples
+
+```powershell
+$Registration = Register-DomEvent -Selector '#refresh' -Event Click -ScriptBlock {
+    Set-DomText '#status' 'Refreshing.'
+}
+
+Unregister-DomEvent $Registration
+```
+
+```powershell
+Unregister-DomEvent -Id 3
+```
+
+### Parameters
+
+`-Id` specifies one or more DOM event registration ids.
+
+`DomEventRegistrationRecord` specifies a registration record returned by `Register-DomEvent`.
+
+### Inputs
+
+None. Pipeline input is not currently part of the documented contract.
+
+### Outputs
+
+None.
+
+### Notes
+
+Unregistering an event registration removes the browser listener from the current page/runtime. It does not remove the DOM element itself.
 
 ---
 
@@ -716,5 +868,56 @@ A DOM storage binding registration record with `Id`, `SessionId`, `SessionName`,
 Registration first restores stored values into matching elements when values exist. It then attaches event listeners so future edits update browser storage.
 
 Do not bind secrets, tokens, account keys, or password fields to browser storage.
+
+---
+
+## Unregister-DomStorageBinding
+
+### Synopsis
+
+Unregisters DOM-to-browser-storage bindings.
+
+### Syntax
+
+```powershell
+Unregister-DomStorageBinding [-Id] <int[]>
+Unregister-DomStorageBinding <DomStorageBindingRegistrationRecord>
+```
+
+### Description
+
+`Unregister-DomStorageBinding` removes browser event listeners created by `Register-DomStorageBinding`. Select a binding by id or pass the registration record returned by `Register-DomStorageBinding`.
+
+The command stops future DOM edits from being written to browser storage for that binding. It does not remove existing browser storage keys.
+
+### Examples
+
+```powershell
+$Binding = Register-DomStorageBinding -Storage Local -Selector '#name' -Key 'sampleName'
+Unregister-DomStorageBinding $Binding
+```
+
+```powershell
+Unregister-DomStorageBinding -Id 4
+Remove-DomStorageItem -Storage Local -Key 'sampleName'
+```
+
+### Parameters
+
+`-Id` specifies one or more DOM storage binding registration ids.
+
+`DomStorageBindingRegistrationRecord` specifies a registration record returned by `Register-DomStorageBinding`.
+
+### Inputs
+
+None. Pipeline input is not currently part of the documented contract.
+
+### Outputs
+
+None.
+
+### Notes
+
+Use `Remove-DomStorageItem` to remove stored values. Use `Unregister-DomStorageBinding` to remove the ongoing listener that keeps DOM values synchronized to storage.
 
 ---

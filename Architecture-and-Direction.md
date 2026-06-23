@@ -60,14 +60,21 @@ The first browser-safe DOM interaction commands are also implemented:
 * `Set-DomText`
 * `Set-DomHtml`
 * `Get-DomValue`
+* `Set-DomValue`
+* `Get-DomProperty`
 * `Set-DomProperty`
 * `Register-DomEvent`
+* `Unregister-DomEvent`
+* `Get-DomStorageItem`
+* `Set-DomStorageItem`
+* `Remove-DomStorageItem`
+* `Clear-DomStorage`
+* `Register-DomStorageBinding`
+* `Unregister-DomStorageBinding`
 
-These commands bind PowerShell script blocks to existing static HTML, read form values, write text, render explicit markup, and set browser-safe DOM properties through the BrowserHost bridge. The ergonomics are informed by PowerShell Universal's script-block interaction model, but PSWasm runs browser-local in a static page without a PowerShell server process.
+These commands bind PowerShell script blocks to existing static HTML, read/write form values, write text, render explicit markup, set browser-safe DOM properties, unregister browser bindings, and persist non-secret browser state through the BrowserHost bridge. The ergonomics are informed by PowerShell Universal's script-block interaction model, but PSWasm runs browser-local in a static page without a PowerShell server process.
 
 See [[DOM Cmdlets|DOM-Cmdlets]] for the command surface, event flow, `$EventData`, and safety boundary.
-
-Future browser-safe DOM commands should remain generic. Likely additions include `Set-DomValue`, `Get-DomProperty`, `Unregister-DomEvent`, and `Unregister-DomStorageBinding` where they stay browser-safe and PowerShell-shaped.
 
 ## Authoring Module Direction
 

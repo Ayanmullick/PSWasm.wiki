@@ -16,6 +16,7 @@ The first runtime supports:
 * hashtable literals with literal and computed keys, key indexing, and `Count` / `Keys` / `Values`
 * splatting with hashtables, arrays, `$PSBoundParameters`, and `$args`
 * expandable strings such as `"Hello $Name"`, `"Hello ${Name}"`, and `"Bearer $($Token.Token)"`, plus common PowerShell backtick escapes such as `` `n``
+* parenthesized command and pipeline expressions such as `(Write-Output 'x')` and `('x' | Write-Output)`, including member access on their results
 * PowerShell region comments such as `#region` and `#endregion`
 * script blocks with `$_` and `$PSItem` for browser-safe pipeline commands
 * `if` / `elseif` / `else`
@@ -74,7 +75,7 @@ The browser-safe common parameter subset includes:
 * append capture syntax such as `-OutVariable +captured`
 * accepted no-op parameters for browser commands that do not use them yet: `-OutBuffer`, `-WhatIf`, `-Confirm`
 
-`-PipelineVariable` / `-pv` captures command output into the named variable. It does not yet reproduce PowerShell's full item-by-item, pipeline-scoped streaming semantics.
+`-PipelineVariable` / `-pv` captures command output into the named variable and carries the per-output value to downstream item-processing commands such as `Where-Object`, `ForEach-Object`, `Select-Object`, and `Sort-Object`. The browser-safe pipeline still runs in bounded batches rather than reproducing the full desktop PowerShell streaming engine for every advanced command.
 
 ## Browser-Safe .NET Allowlist
 

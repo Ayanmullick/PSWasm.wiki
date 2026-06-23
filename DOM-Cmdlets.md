@@ -24,6 +24,38 @@ Set-DomHtml      # explicit markup rendering through innerHTML
 Set-DomProperty  # low-level browser-aware escape hatch
 ```
 
+The primitive layer is deliberately boring: it handles static HTML that already exists on the page. It does not try to become a component framework, generate every possible control, or hide the browser's safety boundaries. The intended shape is:
+
+```powershell
+# Session/context
+New-DomSession
+Get-DomSession
+Remove-DomSession
+
+# Read/write existing HTML
+Get-DomValue
+Set-DomValue
+Get-DomText
+Set-DomText
+Set-DomHtml
+
+# Escape hatch for browser-aware users
+Get-DomProperty
+Set-DomProperty
+
+# Events
+Register-DomEvent
+Unregister-DomEvent
+
+# Browser storage
+Get-DomStorageItem
+Set-DomStorageItem
+Remove-DomStorageItem
+Clear-DomStorage
+Register-DomStorageBinding
+Unregister-DomStorageBinding
+```
+
 Current session/context commands:
 
 * [New-DomSession](DOM-Cmdlet-Reference#new-domsession)
@@ -36,11 +68,14 @@ Current read/write commands for existing HTML:
 * [Set-DomText](DOM-Cmdlet-Reference#set-domtext)
 * [Set-DomHtml](DOM-Cmdlet-Reference#set-domhtml)
 * [Get-DomValue](DOM-Cmdlet-Reference#get-domvalue)
+* [Set-DomValue](DOM-Cmdlet-Reference#set-domvalue)
+* [Get-DomProperty](DOM-Cmdlet-Reference#get-domproperty)
 * [Set-DomProperty](DOM-Cmdlet-Reference#set-domproperty)
 
-Current event command:
+Current event commands:
 
 * [Register-DomEvent](DOM-Cmdlet-Reference#register-domevent)
+* [Unregister-DomEvent](DOM-Cmdlet-Reference#unregister-domevent)
 
 Current browser storage commands:
 
@@ -49,10 +84,9 @@ Current browser storage commands:
 * [Remove-DomStorageItem](DOM-Cmdlet-Reference#remove-domstorageitem)
 * [Clear-DomStorage](DOM-Cmdlet-Reference#clear-domstorage)
 * [Register-DomStorageBinding](DOM-Cmdlet-Reference#register-domstoragebinding)
+* [Unregister-DomStorageBinding](DOM-Cmdlet-Reference#unregister-domstoragebinding)
 
 `New-DomSession` creates a browser DOM context handle with `Id`, `Name`, `Target`, `State`, and `SessionType` fields. The interaction and storage commands use the browser host bridge to query, update, and bind matching DOM elements.
-
-Likely future primitive additions are `Set-DomValue`, `Get-DomProperty`, `Unregister-DomEvent`, and `Unregister-DomStorageBinding`. Those fill clear gaps in the existing primitive layer without turning PSWasm into a component framework.
 
 The [[DOM Cmdlet Reference|DOM-Cmdlet-Reference]] page uses a PowerShell-style reference shape with syntax, parameters, inputs, outputs, and notes. It is hand-authored for now because these cmdlets are PSWasm-specific and do not have source cmdlet help in Microsoft PowerShell.
 
