@@ -58,10 +58,13 @@ See [[DOM Cmdlets|DOM-Cmdlets]] for the dedicated interaction model, the PowerSh
 The browser-safe web command set includes:
 
 * `Invoke-WebRequest`
+* `Invoke-RestMethod`
 
-The `iwr` alias is also registered. `Invoke-WebRequest` uses .NET `HttpClient`, which maps to the browser HTTP stack in browser-wasm. The browser-safe subset supports `-Uri`, `-Method`, `-CustomMethod`, `-Headers`, `-Body`, `-ContentType`, and `-SkipHttpErrorCheck`.
+The `iwr` and `irm` aliases are also registered. These commands use .NET `HttpClient`, which maps to the browser HTTP stack in browser-wasm. The browser-safe subset supports `-Uri`, `-Method`, `-CustomMethod`, `-Headers`, `-Body`, `-ContentType`, and `-SkipHttpErrorCheck`.
 
-It returns a hashtable-like response object with:
+Both commands intentionally share the same browser transport and browser security limits. `Invoke-RestMethod` exists for PowerShell parity and API ergonomics: use it when the response body is the thing you want to work with as an object. Use `Invoke-WebRequest` when you need response metadata such as status code, headers, raw content, or content length.
+
+`Invoke-WebRequest` returns a hashtable-like response object with:
 
 * `StatusCode`
 * `StatusDescription`
@@ -70,12 +73,17 @@ It returns a hashtable-like response object with:
 * `RawContent`
 * `RawContentLength`
 
+`Invoke-RestMethod` returns parsed JSON for JSON responses and plain response text for non-JSON responses.
+
 Browser security still applies. Cross-origin calls require the target service to allow the page's origin with CORS headers. PSWasm does not include desktop/server features such as `-OutFile`, `-InFile`, proxy configuration, certificate options, web sessions, local cookie containers, or CORS bypasses.
 
 ```powershell
 $response = Invoke-WebRequest -Uri 'https://api.github.com/zen' -Headers @{Accept='text/plain'} -SkipHttpErrorCheck
 $response.StatusCode
 $response.RawContentLength
+
+$repo = Invoke-RestMethod -Uri 'https://api.github.com/repos/PowerShell/PowerShell' -Headers @{Accept='application/vnd.github+json'} -SkipHttpErrorCheck
+$repo.full_name
 ```
 
 ## Write Commands and Streams
