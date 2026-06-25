@@ -7,12 +7,19 @@ PSWasm supports a useful browser-safe subset of PowerShell language syntax. The 
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, compound assignment, postfix variable statements, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `??`
+* grouped assignment, compound assignment, postfix variable statements, ternary, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `??`
 * logical and bitwise: `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
 * collection/string helpers: `-contains`, `-notcontains`, `-in`, `-notin`, `-join`, `-split`, `-f`
 * pipeline chain: `&&`, `||`
+
+Ternary expressions evaluate only the selected branch, matching PowerShell's normal conditional behavior:
+
+```powershell
+$Status = $Succeeded ? 'Ready' : 'Failed'
+$Value = $UseDefault ? 'fallback' : (Invoke-WebRequest $Uri).Content
+```
 
 ## Primitive Casts
 
