@@ -7,7 +7,7 @@ PSWasm supports a useful browser-safe subset of PowerShell language syntax. The 
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, compound assignment, postfix variable statements, ternary, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `??`
+* grouped assignment, compound assignment, postfix variable statements, ternary, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `??`, `??=`
 * logical and bitwise: `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
@@ -19,6 +19,7 @@ Ternary expressions evaluate only the selected branch, matching PowerShell's nor
 ```powershell
 $Status = $Succeeded ? 'Ready' : 'Failed'
 $Value = $UseDefault ? 'fallback' : (Invoke-WebRequest $Uri).Content
+$Cache ??= 'created-once'
 ```
 
 ## Primitive Casts
@@ -73,9 +74,9 @@ $Token = @{Token='abc123'}
 
 Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior.
 
-## Parenthesized Command Expressions
+## Parenthesized Command and Script Expressions
 
-Parenthesized command and pipeline expressions can be used where an expression is expected:
+Parenthesized command, pipeline, and semicolon- or newline-separated script expressions can be used where an expression is expected:
 
 ```powershell
 if ((Write-Output 'x') -eq 'x') {
@@ -88,9 +89,21 @@ $Value
 if (('pipe' | Write-Output) -eq 'pipe') {
     'pipeline ok'
 }
+
+$Grouped = (Write-Output 'a'; Write-Output 'b')
+$Grouped.Count
+$Grouped[0]
+
+$Multiline = (
+    Write-Output 'line-a'
+    Write-Output 'line-b'
+)
+$Multiline[1]
+
+(Write-Output ' padded '; Write-Output 'ignored')[0].Trim()
 ```
 
-The command or pipeline output is captured from the success stream and then used as the expression value. This is intentionally browser-safe command execution; it does not add native process invocation.
+The command, pipeline, or script output is captured from the success stream and then used as the expression value. No output becomes `$null`, one output item becomes that scalar value, and multiple output items become an array-like value. This is intentionally browser-safe command execution; it does not add native process invocation.
 
 ## Hashtables
 
@@ -145,6 +158,11 @@ while ($i -lt 3) {
     $i = $i + 1
     $i
 }
+
+do {
+    $i = $i - 1
+    $i
+} until ($i -le 0)
 
 for ($j = 0; $j -lt 3; $j = $j + 1) {
     $j
