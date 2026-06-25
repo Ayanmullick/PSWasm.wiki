@@ -79,17 +79,38 @@ The browser-safe common parameter subset includes:
 
 ## Browser-Safe .NET Allowlist
 
-This allowlist is enabled in the default/full and `AzAuth` browser flavors.
+The core allowlist is available in all browser flavors. Cryptographic helpers are enabled when `PSWasmEnableCrypto=true`, which is true for `AzAuth` and `full`.
 
 The browser-safe .NET type/member subset includes:
 
+* `[Math]::Abs(...)`, `[Math]::Ceiling(...)`, `[Math]::Floor(...)`, `[Math]::Round(...)`, `[Math]::Truncate(...)`, `[Math]::Sqrt(...)`, `[Math]::Pow(...)`, `[Math]::Max(...)`, `[Math]::Min(...)`, `[Math]::PI`, and `[Math]::E`
+* `[DateTime]`, `[DateTimeOffset]`, and `[TimeSpan]` parse/static property helpers plus common instance properties and formatting/addition methods
+* `[TimeZoneInfo]::Utc`, `[TimeZoneInfo]::Local`, `FindSystemTimeZoneById(...)`, and browser-safe conversion helpers
+* `[System.Collections.ArrayList]` and `[System.Collections.Generic.List[T]]` for `T` values of `string`, `object`, `int`, `long`, `double`, `decimal`, `bool`, `byte`, and `datetime`
+* `New-Object` construction for the same allowlisted collection/date/time types
 * `[Convert]::FromBase64String(...)` and `[Convert]::ToBase64String(...)`
 * `[Text.Encoding]::UTF8.GetBytes(...)` and `[System.Text.Encoding]::UTF8.GetBytes(...)`
 * `[System.Security.Cryptography.HMACSHA256]::HashData(...)`
 * `[Uri]::EscapeDataString(...)`, `[Uri]::UnescapeDataString(...)`, and the `[System.Uri]` equivalents
-* string instance methods `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, and `.Trim()`
+* string instance methods `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, `.Trim()`, and `.Substring(...)`
 
-This is an allowlist, not arbitrary reflection. PSWasm does not expose unrestricted .NET type lookup, constructors, instance creation with `New-Object`, or desktop/server APIs.
+This is an allowlist, not arbitrary reflection. PSWasm does not expose unrestricted .NET type lookup, constructor binding, instance creation with `New-Object`, parser APIs such as `[System.Management.Automation.Language.Parser]::ParseInput(...)`, or desktop/server APIs.
+
+Parser APIs remain intentionally outside this allowlist. They return the full PowerShell engine AST/token/error model and require `[ref]` output parameters in common usage. PSWasm has its own browser-safe parser/runtime profile, so exposing the desktop `System.Management.Automation.Language.Parser` surface would be misleading until there is a deliberate compatibility layer.
+
+```powershell
+[Math]::Round(3.14159,2)
+$When = [DateTime]::Parse('2026-06-25T10:30:00Z')
+$When.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss')
+
+$List = [System.Collections.Generic.List[string]]@('alpha','beta')
+[void]$List.Add('gamma')
+$List[2]
+
+$ArrayList = New-Object System.Collections.ArrayList
+[void]$ArrayList.Add('one')
+$ArrayList.Count
+```
 
 ```powershell
 $Key = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('secret'))

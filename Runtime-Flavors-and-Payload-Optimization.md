@@ -177,7 +177,7 @@ The smoke test verifies command exclusions, package-only output shape, expected 
 * `[Uri]::EscapeDataString(...)`
 * `[Uri]::UnescapeDataString(...)`
 
-String instance helpers such as `.ToLowerInvariant()` and `.Trim()` remain in the core bridge because they do not root the cryptographic browser assets.
+Core allowlisted helpers such as string methods, `[Math]`, `[DateTime]`, `[DateTimeOffset]`, `[TimeSpan]`, `[TimeZoneInfo]`, `ArrayList`, and generic `List<T>` remain available when crypto is disabled because they do not root the cryptographic browser assets.
 
 This flag removes PSWasm's cryptographic helper bridge. The .NET browser runtime can still publish a small `System.Security.Cryptography` asset if another framework component roots it.
 

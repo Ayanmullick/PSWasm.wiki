@@ -36,7 +36,18 @@ The browser-safe cast subset accepts common primitive type literals and primitiv
 ('bad' -as [int]) ?? 'not convertible'
 ```
 
-Supported scalar cast names include `string`, `bool`, `switch`, `int`, `long`, `double`, `decimal`, `byte`, and `object`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`. Casts and type operators are intentionally allowlisted; arbitrary .NET type construction and reflection are outside the browser-safe scope.
+Supported scalar cast names include `string`, `bool`, `switch`, `int`, `long`, `double`, `decimal`, `byte`, `object`, and `void`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`.
+
+The browser-safe .NET allowlist also supports date/time and collection casts such as:
+
+```powershell
+[DateTime]'2026-06-25T10:30:00Z'
+[TimeSpan]'02:00:00'
+[System.Collections.ArrayList]@('one','two')
+[System.Collections.Generic.List[string]]@('alpha','beta')
+```
+
+Casts and type operators are intentionally allowlisted. Arbitrary .NET construction, reflection, and desktop `System.Management.Automation.Language.Parser` APIs are outside the browser-safe scope.
 
 ## Regular Expressions
 
