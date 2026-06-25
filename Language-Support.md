@@ -14,12 +14,37 @@ The browser-safe operator set currently includes:
 * collection/string helpers: `-contains`, `-notcontains`, `-in`, `-notin`, `-join`, `-split`, `-f`
 * pipeline chain: `&&`, `||`
 
+When the left side is a collection, comparison, wildcard, and regex match operators return the matching collection elements instead of a Boolean, following PowerShell's normal filtering behavior:
+
+```powershell
+@(1,2,3) -eq 2
+@(1,2,3,4) -gt 2
+@('prod-a','dev','prod-b') -like 'prod*'
+@('a1','b2','a3') -match '^a'
+```
+
 Ternary expressions evaluate only the selected branch, matching PowerShell's normal conditional behavior:
 
 ```powershell
 $Status = $Succeeded ? 'Ready' : 'Failed'
 $Value = $UseDefault ? 'fallback' : (Invoke-WebRequest $Uri).Content
 $Cache ??= 'created-once'
+```
+
+## Arrays
+
+Comma arrays and `@(...)` array subexpressions are both supported. `@(...)` runs its contents as PowerShell statements and captures output into an array, so assignments do not become output:
+
+```powershell
+$Values = @(Write-Output 'left'; Write-Output 'right')
+$Values.Count
+
+$Nothing = @($x = 1)
+$Nothing.Count
+$x
+
+@(1,2).Count
+@(, (1,2)).Count
 ```
 
 ## Primitive Casts
@@ -239,6 +264,9 @@ $table.Keys | Sort-Object
 1..3 | ForEach-Object -Begin { 'begin' } -Process { $_ * 2 } -End { 'end' }
 @(' alpha ',' beta ') | ForEach-Object Trim
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | ForEach-Object Name
+$rows = @([pscustomobject]@{Name='one'}, [pscustomobject]@{Name='two'})
+$rows.Name
+$rows.Name.ToUpperInvariant()
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object -ExpandProperty Name
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object @{Name='Label';Expression={$_.Name.ToUpperInvariant()}},@{Name='Next';Expression={$_.Value + 1}}
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object N*
