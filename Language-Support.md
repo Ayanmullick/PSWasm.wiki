@@ -7,7 +7,7 @@ PSWasm supports a useful browser-safe subset of PowerShell language syntax. The 
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, compound assignment, postfix variable statements, ternary, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `??`, `??=`
+* grouped assignment, compound assignment, postfix variable statements, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `$item?.Name`, `??`, `??=`
 * logical and bitwise: `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
@@ -39,6 +39,14 @@ $Value = $UseDefault ? 'fallback' : (Invoke-WebRequest $Uri).Content
 $Cache ??= 'created-once'
 ```
 
+Null-conditional member access returns `$null` when the target is `$null`, and otherwise follows the same browser-safe member access behavior as `.`:
+
+```powershell
+$Name = $MaybeObject?.Name ?? 'missing'
+$Trimmed = $MaybeText?.Trim() ?? ''
+($Rows?.Name) -join ','
+```
+
 ## Arrays
 
 Comma arrays and `@(...)` array subexpressions are both supported. `@(...)` runs its contents as PowerShell statements and captures output into an array, so assignments do not become output:
@@ -53,6 +61,15 @@ $x
 
 @(1,2).Count
 @(, (1,2)).Count
+```
+
+Standalone `$()` subexpressions also run PowerShell statements, but shape output like a normal expression: no output becomes `$null`, one output item becomes that scalar, and multiple output items become an array-like value.
+
+```powershell
+$single = $(Write-Output 'x')
+$multi = $(Write-Output 'a'; Write-Output 'b')
+$empty = $($x = 1)
+$(Write-Output ' padded ').Trim()
 ```
 
 Boolean conversion follows PowerShell's collection rule: an empty array is `$false`, a single-item array uses the truthiness of that item, and a multi-item array is `$true`:
@@ -164,6 +181,15 @@ $Ordered = [ordered]@{ First = 'one'; Second = 'two' }
 
 Hashtable values and browser-safe typed hashtable literals can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
 
+Quoted and computed member names are supported for dictionary-like browser-safe values:
+
+```powershell
+$Map.'#tenant-id'
+$Map."$Prefix-id"
+$Map.$MemberName
+$Map.('#' + 'client-id')
+```
+
 ## Member and Index Assignment
 
 Mutable browser-safe values support normal PowerShell-style member and index assignment:
@@ -172,6 +198,8 @@ Mutable browser-safe values support normal PowerShell-style member and index ass
 $Map = @{Name='PSWasm'; Status='Preview'}
 $Map.Status = 'Ready'
 $Map['Selector'] = '#output'
+$Map.'Display Name' = 'Production'
+$Map.$Selector = 'target'
 $Map.Status += '-Online'
 $Map['Theme'] ??= 'dark'
 $Map.CountValue = 1
@@ -244,6 +272,8 @@ switch ('browser') {
     'brow*' { 'browser path' }
     default { 'fallback path' }
 }
+
+switch supports browser-safe `-Wildcard`, `-Exact`, `-Regex`, and `-CaseSensitive` matching modes. The current switch input is available as `$_` and `$PSItem` while patterns and action blocks run.
 
 function Add-Prefix($Text) {
     "pre-$Text"
