@@ -23,6 +23,14 @@ When the left side is a collection, comparison, wildcard, and regex match operat
 @('a1','b2','a3') -match '^a'
 ```
 
+Collection left-hand values are also processed element-by-element for `-replace` and `-split`:
+
+```powershell
+@('abc','bcd') -replace 'b','x'
+@('a b','c d') -split ' '
+'a--b' -split '-'   # preserves the empty middle field
+```
+
 Ternary expressions evaluate only the selected branch, matching PowerShell's normal conditional behavior:
 
 ```powershell
@@ -45,6 +53,13 @@ $x
 
 @(1,2).Count
 @(, (1,2)).Count
+```
+
+Boolean conversion follows PowerShell's collection rule: an empty array is `$false`, a single-item array uses the truthiness of that item, and a multi-item array is `$true`:
+
+```powershell
+if (@($false)) { 'true' } else { 'false' }
+if (@($false,$false)) { 'true' } else { 'false' }
 ```
 
 ## Primitive Casts
@@ -262,11 +277,15 @@ $table.Keys | Sort-Object
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Where-Object Value -ge 2 | Select-Object -ExpandProperty Name
 @(@{Name='one'; Enabled=$false}, @{Name='two'; Enabled=$true}) | Where-Object Enabled | Select-Object -ExpandProperty Name
 1..3 | ForEach-Object -Begin { 'begin' } -Process { $_ * 2 } -End { 'end' }
+1..2 | ForEach-Object { 'begin' } { "item=$_" } { 'end' }
+1..2 | ForEach-Object { 'begin' } { "left=$_" } { "right=$_" } { 'end' }
 @(' alpha ',' beta ') | ForEach-Object Trim
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | ForEach-Object Name
 $rows = @([pscustomobject]@{Name='one'}, [pscustomobject]@{Name='two'})
 $rows.Name
 $rows.Name.ToUpperInvariant()
+@('a','bb').ForEach({ $_.Length })
+@('a','bb').Where({ $_.Length -gt 1 })
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object -ExpandProperty Name
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object @{Name='Label';Expression={$_.Name.ToUpperInvariant()}},@{Name='Next';Expression={$_.Value + 1}}
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Select-Object N*
