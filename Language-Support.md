@@ -172,6 +172,12 @@ Mutable browser-safe values support normal PowerShell-style member and index ass
 $Map = @{Name='PSWasm'; Status='Preview'}
 $Map.Status = 'Ready'
 $Map['Selector'] = '#output'
+$Map.Status += '-Online'
+$Map['Theme'] ??= 'dark'
+$Map.CountValue = 1
+$Map.CountValue++
+($Map.CountValue++)
+++$Map.CountValue
 
 $Object = [pscustomobject]@{Name='PSWasm'; Value=1}
 $Object.Value = 2
@@ -179,11 +185,15 @@ $Object.Value = 2
 $Items = @('a','b','c')
 $Items[1] = 'B'
 $Items[-1] = 'C'
+$Items[0] += '1'
+$Numbers = @(1,2)
+$Numbers[1]--
 
 $env:PSWASM_MODE = 'browser'
+$env:PSWASM_MODE += '-safe'
 ```
 
-This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
+This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. Compound assignment and increment/decrement use the same browser-safe operator semantics as variable assignment. Standalone increment/decrement statements do not emit output; parenthesized prefix/postfix expressions return values like PowerShell. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
 
 ## Splatting
 
