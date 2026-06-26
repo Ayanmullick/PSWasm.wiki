@@ -164,6 +164,27 @@ $Ordered = [ordered]@{ First = 'one'; Second = 'two' }
 
 Hashtable values and browser-safe typed hashtable literals can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
 
+## Member and Index Assignment
+
+Mutable browser-safe values support normal PowerShell-style member and index assignment:
+
+```powershell
+$Map = @{Name='PSWasm'; Status='Preview'}
+$Map.Status = 'Ready'
+$Map['Selector'] = '#output'
+
+$Object = [pscustomobject]@{Name='PSWasm'; Value=1}
+$Object.Value = 2
+
+$Items = @('a','b','c')
+$Items[1] = 'B'
+$Items[-1] = 'C'
+
+$env:PSWASM_MODE = 'browser'
+```
+
+This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
+
 ## Splatting
 
 The browser-safe splatting subset includes:
