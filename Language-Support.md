@@ -121,15 +121,44 @@ PSWasm does not expose the static `[regex]` type, file-backed `Select-String`, f
 
 ## Expandable Strings
 
-Double-quoted strings support variable expansion, braced variable expansion, environment variable expansion, and `$()` subexpressions:
+Double-quoted strings and expandable here-strings support variable expansion, braced variable expansion, environment variable expansion, and `$()` subexpressions:
 
 ```powershell
 $Token = @{Token='abc123'}
 "Bearer $($Token.Token)"
 "Trimmed=$((Write-Output ' abc ').Trim())"
+
+$Name = 'World'
+$Message = @"
+Hello $Name
+Count=$((1,2,3).Count)
+"@
 ```
 
-Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior.
+Single-quoted here-strings are literal:
+
+```powershell
+$Query = @'
+requests
+| take 10
+'@
+```
+
+Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior. The newline immediately before the here-string closing delimiter is not part of the string, matching PowerShell's normal here-string shaping.
+
+## Authoring Syntax
+
+Line comments, region comments, block comments, and backtick line continuation are supported as authoring syntax:
+
+```powershell
+#region setup
+<# ignored block comment #>
+$Name = 'PS' + `
+    'Wasm'
+#endregion
+```
+
+These forms affect tokenization only. They do not add host features, files, providers, or desktop-specific behavior.
 
 ## Parenthesized Command and Script Expressions
 
