@@ -5,6 +5,7 @@
 * [[DOM Cmdlets|DOM-Cmdlets]]
   * [[DOM Cmdlet Reference|DOM-Cmdlet-Reference]]
 * [[Azure Auth Cmdlets|Azure-Auth-Cmdlets]]
+  * [[Invoke-AzRestMethod|Invoke-AzRestMethod]]
 * [[Browser Usage|Browser-Usage]]
 * [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]]
 * [[Build and Validation|Build-and-Validation]]

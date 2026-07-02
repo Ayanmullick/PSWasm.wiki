@@ -25,15 +25,15 @@ Named flavor intent:
 
 | Flavor | DOM | Web HTTP | Crypto/Text Helpers | Azure Auth | Raw Size | Expected Transfer Size | Use When |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
-| `core` | off | off | off | off | 3.73 MB | 1.18 MB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
-| `web` | on | on | off | off | 4.13 MB | 1.32 MB | The page needs DOM interaction, browser storage binding, and browser HTTP commands. |
-| `AzAuth` | on | on | on | on | 4.16 MB | 1.33 MB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, and user-delegated Entra tokens. |
-| `full` | on | on | on | on | 4.16 MB | 1.33 MB | Same current full browser host behavior. |
+| `core` | off | off | off | off | 3.88 MB | 1.22 MB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
+| `web` | on | on | off | off | 4.28 MB | 1.36 MB | The page needs DOM interaction, browser storage binding, and browser HTTP commands. |
+| `AzAuth` | on | on | on | on | 4.32 MB | 1.38 MB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, user-delegated Entra tokens, and authenticated Azure REST calls. |
+| `full` | on | on | on | on | 4.32 MB | 1.38 MB | Same current full browser host behavior. |
 
 Sizes are release-build smoke baselines measured with `tests/BrowserFlavorSmoke`. Treat them as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 
 Use `web` for ordinary static web app UI and HTTP calls.
-Use `AzAuth` for Azure user-authenticated browser apps. `AzAuth` includes the browser-safe crypto/text helper bridge.
+Use `AzAuth` for Azure user-authenticated browser apps. `AzAuth` includes the browser-safe crypto/text helper bridge and `Invoke-AzRestMethod` / `Invoke-AzRest`.
 
 ## Publish Clean Flavors
 

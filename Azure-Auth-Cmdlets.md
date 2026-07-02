@@ -10,6 +10,8 @@ The command shape is modeled after the Az.Accounts command files in the Azure Po
 * [`GetAzureRmAccessToken.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Token/GetAzureRmAccessToken.cs)
 * [`GetAzureRMContext.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Context/GetAzureRMContext.cs)
 * [`DisconnectAzureRmAccount.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Account/DisconnectAzureRmAccount.cs)
+* [`InvokeAzRestMethodCommand.cs`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/Rest/InvokeAzRestMethodCommand.cs)
+* [`Invoke-AzRestMethod.md`](https://github.com/Azure/azure-powershell/blob/main/src/Accounts/Accounts/help/Invoke-AzRestMethod.md)
 
 ## Command Surface
 
@@ -19,16 +21,21 @@ The command shape is modeled after the Az.Accounts command files in the Azure Po
 | `Get-AzAccessToken` | Gets a user-delegated access token for a resource URL or explicit scope. |
 | `Get-AzContext` | Returns the current browser auth context. |
 | `Disconnect-AzAccount` | Signs the browser user out. |
+| `Invoke-AzRestMethod` | Calls an Azure REST endpoint with a browser-acquired user-delegated token. |
+| `Invoke-AzRest` | Alias for `Invoke-AzRestMethod`. |
 
 The current implementation is intentionally narrow:
 
 * supported: `Connect-AzAccount -Tenant <tenant> -ClientId <spa-client-id>`
 * supported: `Get-AzAccessToken -ResourceUrl <resource-url>`
 * supported: `Get-AzAccessToken -Scope <scope>`
+* supported: `Invoke-AzRestMethod -Path <arm-path> -Method <verb> [-Payload <json>]`
+* supported: `Invoke-AzRestMethod -Uri <absolute-uri> -Method <verb> [-ResourceId <audience>] [-Payload <json>]`
 * not supported: managed identity
 * not supported: service principal secret/certificate credentials
 * not supported: device code or native broker flows
 * not supported: server-side token cache or profile loading
+* not supported: jobs, `DefaultProfile`, `WhatIf` / `Confirm`, long-running operation polling, or automatic pagination
 
 ## Basic Shape
 
@@ -64,6 +71,29 @@ https://management.azure.com/user_impersonation
 
 Use `-Scope` when a service requires an explicit delegated scope name.
 
+## Authenticated Azure REST
+
+`Invoke-AzRestMethod` is the PowerShell-shaped authenticated REST helper for the `AzAuth` flavor. It is modeled after the Az.Accounts command, but implemented with browser-safe primitives: the internal browser auth host gets the token and `HttpClient` sends the request through the browser network stack.
+
+Use `-Path` for Azure Resource Manager relative paths. PSWasm prepends `https://management.azure.com` and requests a management token:
+
+```powershell
+$Response = Invoke-AzRestMethod -Path '/subscriptions/<sub-id>/resources?api-version=2021-04-01' -Method GET
+$Json = $Response.Content | ConvertFrom-Json
+```
+
+Use `-Uri` for absolute Azure endpoints. PSWasm infers the token audience from the URI host unless `-ResourceId` is supplied:
+
+```powershell
+$Payload = @{ query = 'AzureActivity | take 5'; timespan = 'PT1H' } | ConvertTo-Json -Compress
+$Response = Invoke-AzRestMethod -Uri "https://api.loganalytics.azure.com/v1/workspaces/$WorkspaceId/query" -Method POST -Payload $Payload
+$Rows = ($Response.Content | ConvertFrom-Json).tables[0].rows
+```
+
+For Cosmos DB data-plane REST calls to `*.documents.azure.com`, PSWasm requests a `https://cosmos.azure.com/` token and emits the Cosmos AAD REST authorization header shape. The script still supplies Cosmos operation headers such as `x-ms-version`, partition key, and content type.
+
+See [[Invoke-AzRestMethod|Invoke-AzRestMethod]] for the command reference, supported parameters, unsupported desktop parameters, and browser-specific notes.
+
 ## Browser Runtime Flavor
 
 Use the hosted Azure-auth flavor when a static page needs DOM interaction, `Invoke-WebRequest`, and user-delegated tokens:
@@ -89,16 +119,10 @@ The page author should not need to write the MSAL JavaScript. The intended Power
 
 ```powershell
 Connect-AzAccount -Tenant $TenantId -ClientId $ClientId
-$Token = Get-AzAccessToken -ResourceUrl $ResourceUrl
-
-$Headers = @{
-    Authorization = "Bearer $($Token.Token)"
-}
-
-Invoke-WebRequest -Uri $Uri -Headers $Headers
+Invoke-AzRestMethod -Path '/subscriptions/<sub-id>/resources?api-version=2021-04-01'
 ```
 
-Some data-plane services require a service-specific authorization header shape rather than a plain `Bearer` header. In those cases, use the returned `$Token.Token` with that service's documented browser-safe REST header requirements.
+Use `Get-AzAccessToken` directly only when a script needs the token value for a service-specific flow that `Invoke-AzRestMethod` does not cover.
 
 ## MSAL.js Dependency
 
@@ -108,6 +132,7 @@ MSAL.js is not a dependency of the whole PSWasm runtime. It is a dependency of t
 * `Get-AzContext`
 * `Get-AzAccessToken`
 * `Disconnect-AzAccount`
+* `Invoke-AzRestMethod`
 
 The dependency is intentionally hidden behind PowerShell-shaped cmdlets. A page author imports the `AzAuth` or `full` PSWasm flavor and writes PowerShell, not hand-written MSAL JavaScript.
 
