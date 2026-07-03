@@ -8,7 +8,7 @@ The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
 * grouped assignment, compound assignment, postfix variable statements, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `$item?.Name`, `??`, `??=`
-* logical and bitwise: `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
+* logical and bitwise: `!`, `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
 * collection/string helpers: `-contains`, `-notcontains`, `-in`, `-notin`, `-join`, `-split`, `-f`
@@ -148,17 +148,24 @@ Subexpression output is captured from the success stream and joined with `$OFS`,
 
 ## Authoring Syntax
 
-Line comments, region comments, block comments, and backtick line continuation are supported as authoring syntax:
+Line comments, region comments, block comments, backtick line continuation, and implicit line continuation after PowerShell continuation tokens are supported as authoring syntax:
 
 ```powershell
 #region setup
 <# ignored block comment #>
 $Name = 'PS' + `
     'Wasm'
+
+1..3 |
+    Where-Object { $_ -gt 1 } |
+    ForEach-Object { $_ * 10 }
+
+$Total = 1 +
+    2
 #endregion
 ```
 
-These forms affect tokenization only. They do not add host features, files, providers, or desktop-specific behavior.
+These forms affect tokenization and statement-boundary parsing only. They do not add host features, files, providers, or desktop-specific behavior.
 
 ## Parenthesized Command and Script Expressions
 
