@@ -8,22 +8,50 @@ Install a .NET 10 SDK and, for the browser sample, the WebAssembly workload:
 dotnet workload install wasm-tools
 ```
 
+Run the following commands from the PSWasm repository root. On Windows, start PowerShell with `pwsh.exe -NoProfile`.
+
+The examples use `--no-restore` or `-NoRestore` and assume the required projects have already been restored. A fresh checkout or a changed intermediate-output path needs restore assets at the new location. Each feature combination has a separate intermediate directory, so restore `core`, `web`, and `full`/`AzAuth` with their matching feature flags before running no-restore flavor checks. For agent-run work, dependency restores, downloads, and tool installations require explicit user approval.
+
+## Workspace Output
+
+Generated output and local working state live under the ignored `.WorkDir/` directory:
+
+```text
+.WorkDir/
+  build/
+    bin/         Compiled output, separated by project and feature combination.
+    obj/         Intermediate output and restore assets for each combination.
+    publish/     BrowserHost, BrowserFlavors, and BrowserFlavorHosted outputs.
+    package/     NuGet packages when packing projects.
+  TestResults/   Browser smoke sites, packages, and structured test reports.
+  temp/          Temporary storage for workspace tool commands.
+  logs/          Local tool and server logs.
+  browser-profiles/  Preserved older profiles; current DOM checks use the VS Code-owned profile.
+  checkouts/     Independent Git checkouts, including PSWasm.wiki and repository audits.
+  legacy/        Preserved generated output from before the directory migration.
+```
+
+Use `tools/Invoke-WorkspaceCommand.ps1` for direct tool commands. It sets the child process's `TEMP`, `TMP`, and `TMPDIR` to `.WorkDir/temp/` and restores the caller's environment afterward. The publish and browser smoke scripts scope their own tool invocations through this wrapper.
+
+Preserve `.WorkDir/checkouts/` and its Git metadata. Never delete `.WorkDir/` as a whole; clean only the specific generated output that needs rebuilding. The local `PSWasm-with-wiki.code-workspace` opens `.WorkDir/checkouts/PSWasm.wiki` as a separate workspace folder.
+
 ## Build the Runtime
 
 ```powershell
-dotnet build .\src\PowerShell.Wasm\PowerShell.Wasm.csproj
+.\tools\Invoke-WorkspaceCommand.ps1 dotnet build .\src\PowerShell.Wasm\PowerShell.Wasm.csproj --no-restore
 ```
 
 ## Publish the Browser Host
 
 ```powershell
-dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o publish /p:UseAppHost=false
+.\tools\Invoke-WorkspaceCommand.ps1 dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj `
+  -c Release -r browser-wasm -o .\.WorkDir\build\publish\BrowserHost /p:UseAppHost=false --no-restore
 ```
 
 The static files are emitted under:
 
 ```text
-publish/wwwroot
+.WorkDir/build/publish/BrowserHost/wwwroot
 ```
 
 ## Publish Browser Flavors
@@ -31,7 +59,7 @@ publish/wwwroot
 Browser payload optimization uses feature-gated publish flavors. The default browser host is still the full runtime. For clean flavor outputs and size measurements:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -NoRestore
 ```
 
 The helper produces package-shaped flavor outputs by default and removes the BrowserHost demo `index.html` / sample `.ps1` files. Pass `-IncludeSampleHost` when a runnable demo page is intentionally needed.
@@ -39,31 +67,34 @@ The helper produces package-shaped flavor outputs by default and removes the Bro
 For a static page that needs DOM binding and `Invoke-WebRequest`:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor web
+.\tools\Publish-BrowserFlavors.ps1 -Flavor web -NoRestore
 ```
 
 For a static page that needs DOM binding, `Invoke-WebRequest`, browser-safe crypto helpers, and user-delegated Entra access tokens:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor AzAuth
+.\tools\Publish-BrowserFlavors.ps1 -Flavor AzAuth -NoRestore
 ```
 
 To produce host-ready flavor folders such as `/web/app.js` and `/v0.1.0/web/app.js`:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -HostedRoot .\artifacts\HostedBrowserFlavors -HostedVersion v0.1.0
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full `
+  -HostedRoot .\.WorkDir\build\publish\BrowserFlavorHosted -HostedVersion v0.1.0 -NoRestore
 ```
 
 The direct publish form is:
 
 ```powershell
-dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserFlavors\web /p:UseAppHost=false /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false
+.\tools\Invoke-WorkspaceCommand.ps1 dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj `
+  -c Release -r browser-wasm -o .\.WorkDir\build\publish\BrowserFlavors\web /p:UseAppHost=false `
+  /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false --no-restore
 ```
 
 Measure any published browser payload:
 
 ```powershell
-.\tools\Measure-BrowserPayload.ps1 -Path .\artifacts\BrowserFlavors\web\wwwroot -SummaryOnly
+.\tools\Measure-BrowserPayload.ps1 -Path .\.WorkDir\build\publish\BrowserFlavors\web\wwwroot -SummaryOnly
 ```
 
 See [[Runtime Flavors and Payload Optimization|Runtime-Flavors-and-Payload-Optimization]] for flavor intent and static-app consumption shape.
@@ -75,25 +106,28 @@ These checks are for maintainers and agents changing PSWasm internals. They are 
 Run the console smoke harness:
 
 ```powershell
-dotnet run --project .\samples\ConsoleSmoke\ConsoleSmoke.csproj
+.\tools\Invoke-WorkspaceCommand.ps1 dotnet run --project .\samples\ConsoleSmoke\ConsoleSmoke.csproj --no-restore
 ```
 
 Run assertion-based runtime verification:
 
 ```powershell
-dotnet run --project .\tests\PowerShell.Wasm.Verify\PowerShell.Wasm.Verify.csproj --configuration Release
+.\tools\Invoke-WorkspaceCommand.ps1 dotnet run --project .\tests\PowerShell.Wasm.Verify\PowerShell.Wasm.Verify.csproj `
+  --configuration Release --no-restore
 ```
 
 Publish-check the browser host:
 
 ```powershell
-dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj -c Release -r browser-wasm -o .\artifacts\BrowserHost /p:UseAppHost=false --no-restore
+.\tools\Invoke-WorkspaceCommand.ps1 dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj `
+  -c Release -r browser-wasm -o .\.WorkDir\build\publish\BrowserHost /p:UseAppHost=false --no-restore
 ```
 
 When browser package size or feature gating changes, publish and measure clean flavors:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -HostedRoot .\artifacts\BrowserFlavorHosted -HostedVersion v-local -NoRestore
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full `
+  -HostedRoot .\.WorkDir\build\publish\BrowserFlavorHosted -HostedVersion v-local -NoRestore
 ```
 
 Run package-shape, hosted URL shape, and feature-gating smoke checks:
@@ -102,19 +136,50 @@ Run package-shape, hosted URL shape, and feature-gating smoke checks:
 .\tests\BrowserFlavorSmoke\Invoke-BrowserFlavorSmoke.ps1 -NoRestore
 ```
 
-Run the real browser DOM smoke test after DOM command or browser DOM bridge changes:
+The flavor smoke test writes its generated packages and reports to `.WorkDir/TestResults/BrowserFlavorSmoke/`.
+
+### Browser DOM Smoke Through the Integrated Browser
+
+Run this check after DOM command or browser DOM bridge changes. It requires a connected VS Code `integrated_browser` MCP, an already installed `dotnet serve`, and restored BrowserHost dependencies. Preflight with the MCP's `browser_status` before starting. If the MCP is unavailable, the check is blocked; do not launch a standalone browser as a fallback.
+
+Start the CLI from the PSWasm repository root and leave it running:
 
 ```powershell
 .\tests\BrowserDomSmoke\Invoke-BrowserDomSmoke.ps1
 ```
 
-If headless Edge or Chrome cannot be launched in the current environment, run the manual smoke server and open the printed URL in Microsoft Edge Tools for VS Code or the VS Code integrated browser:
+By default, it publishes BrowserHost with `--no-restore`, copies the published assets and smoke fixture into `.WorkDir/TestResults/BrowserDomSmoke/<runId>/site/`, starts its own `dotnet serve`, and prints a run ID and URL. Use `-SkipPublish` only when the existing BrowserHost publish is current. `-Port` selects an unused port (default `5010`), and `-TimeoutSeconds` controls the report wait after server startup (default `180`).
 
-```powershell
-.\tests\BrowserDomSmoke\Invoke-BrowserDomSmoke.ps1 -Manual
+Use MCP to open the printed URL in a dedicated tab, then evaluate:
+
+```javascript
+await globalThis.runPSWasmBrowserSmoke()
 ```
 
-The manual check is successful when the page starts with `DOM event handler ready.`, changing the name field and clicking the button updates the status text, and the browser console has no PSWasm errors.
+Capture the returned report object as JSON in that run directory's `submission.json`. Save the object itself, without an MCP response envelope, Markdown, or a prose summary. Submit that file from another shell while the original CLI is waiting:
+
+```powershell
+.\tests\BrowserDomSmoke\Invoke-BrowserDomSmoke.ps1 `
+  -ResultPath .\.WorkDir\TestResults\BrowserDomSmoke\<runId>\submission.json
+```
+
+Replace `<runId>` with the printed ID. `-ResultPath` also accepts an absolute path under the browser smoke results directory; relative paths resolve from the current directory. For a correctly quoted report, `-ResultJson '<JSON>'` is also supported.
+
+The submit command validates the report schema, run ID, timestamps, and expected assertions before creating `result.json`. A passing report must contain every expected assertion in order with no failures or errors. A rejected submission does not complete the waiting run. The original CLI exits `0` for a validated pass or `1` for a failed report, timeout, or server cleanup failure, and stops only the server it started. Read that original exit status before reporting success. Close only the MCP tab created for the test after capturing the report.
+
+Each run keeps its local evidence:
+
+```text
+.WorkDir/TestResults/BrowserDomSmoke/<runId>/
+  run.json          Run identity, URL, expected checks, deadline, and final state.
+  site/             Isolated published assets and browser assertion module.
+  submission.json   Raw browser report captured by the MCP orchestrator.
+  result.json       Validated report, or the CLI's failure/timeout report.
+  server.out.log
+  server.err.log
+```
+
+The assertions cover DOM events and storage bindings, JavaScript runtime/session APIs, external script ordering, browser errors, and cleanup that restores the affected storage values. The browser profile belongs to VS Code; the test creates no standalone profile. SDKs and tool caches remain shared. This workflow needs MCP orchestration to run the browser assertions and return their report; the PowerShell script does not connect to MCP itself or complete unattended from one command. It does not exercise a live Azure sign-in.
 
 ## Repository Layout
 
@@ -134,7 +199,7 @@ tests/PowerShell.Wasm.Verify
   Assertion-based runtime checks for operators, streams, built-ins, splatting, and object pipelines.
 
 tests/BrowserDomSmoke
-  Real browser DOM smoke test for app.js, JSExport/JSImport wiring, DOM event registration, preventDefault, and PowerShell event callbacks.
+  Integrated-browser DOM and runtime API assertions with an isolated site and validated per-run JSON reports.
 
 tests/BrowserFlavorSmoke
   Browser package flavor smoke test for publish shape, payload measurement, and feature-gated command behavior.
