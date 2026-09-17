@@ -4,6 +4,10 @@ PSWasm is a proof-of-concept browser WebAssembly runtime for a browser-safe Powe
 
 The project goal is to let static web apps run PowerShell text directly in the browser without a build-time PowerShell-to-C# generation step. The runtime focuses on useful PowerShell syntax, operators, variables, hashtables, splatting, pipelines, stream output, browser-safe built-in commands, and a static browser package that can be imported into plain HTML pages.
 
+<!-- pswasm-codepen:playground -->
+Explore nine runnable lessons in the [PSWasm CodePen playground](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:playground -->
+
 ## Pages
 
 * [[Runtime Scope|Runtime-Scope]] - supported browser-safe runtime surface and current limitations.

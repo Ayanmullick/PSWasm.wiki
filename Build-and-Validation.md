@@ -16,6 +16,9 @@ The examples use `--no-restore` or `-NoRestore` and assume the required projects
 
 Generated output and local working state live under the ignored `.WorkDir/` directory:
 
+<details>
+<summary>Output directory layout</summary>
+
 ```text
 .WorkDir/
   build/
@@ -31,6 +34,8 @@ Generated output and local working state live under the ignored `.WorkDir/` dire
   legacy/        Preserved generated output from before the directory migration.
 ```
 
+</details>
+
 Use `tools/Invoke-WorkspaceCommand.ps1` for direct tool commands. It sets the child process's `TEMP`, `TMP`, and `TMPDIR` to `.WorkDir/temp/` and restores the caller's environment afterward. The publish and browser smoke scripts scope their own tool invocations through this wrapper.
 
 Preserve `.WorkDir/checkouts/` and its Git metadata. Never delete `.WorkDir/` as a whole; clean only the specific generated output that needs rebuilding. The local `PSWasm-with-wiki.code-workspace` opens `.WorkDir/checkouts/PSWasm.wiki` as a separate workspace folder.
@@ -39,9 +44,14 @@ Preserve `.WorkDir/checkouts/` and its Git metadata. Never delete `.WorkDir/` as
 
 The wrapper, flavor publisher, and browser DOM smoke coordinator share `tools/WorkspacePathSafety.ps1`. It preflights protected paths from the workspace root to the target and inspects selected source/output trees before recursive copying or deletion. Existing workspace-containment, dedicated-output-root, and source/destination-overlap restrictions still apply. Unrelated checkouts and private notes are not part of these scans.
 
+<details>
+<summary>Windows reparse tags and metadata inspection</summary>
+
 On Windows, ordinary files and directories are allowed. Reparse points are allowed only for the documented `IO_REPARSE_TAG_CLOUD` through `IO_REPARSE_TAG_CLOUD_F` family, including `IO_REPARSE_TAG_CLOUD_E` (`0x9000E01A`). These are Cloud Files tags used by cloud sync engines; a reparse point is not necessarily a symbolic link. Symbolic links, junctions, all other tags, and metadata-query errors are rejected. See Microsoft's [reparse tag table](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/c8e77b37-3909-4fe6-a4ea-2b9d423b1ee4).
 
 Windows metadata inspection uses an exact-path [`FindFirstFileW`](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfilew) query, which reports a symbolic link's metadata rather than its target. It does not open file contents. Other platforms retain the no-symbolic-links policy without loading Windows APIs.
+
+</details>
 
 Local file availability is a user-managed prerequisite. Before working with Codex in Visual Studio Code, make all workspace files locally available and keep them available while working. The helper does not check offline or recall flags; an allowed cloud tag does not establish that file content is present. Path containment, symbolic-link and junction rejection, and the cloud-tag allowlist remain enforced.
 
@@ -84,6 +94,9 @@ Browser payload optimization uses feature-gated publish flavors. The default bro
 
 The helper produces package-shaped flavor outputs by default and removes the BrowserHost demo `index.html` / sample `.ps1` files. Pass `-IncludeSampleHost` when a runnable demo page is intentionally needed.
 
+<details>
+<summary>Individual flavors, versioned hosting, and direct publish options</summary>
+
 For a static page that needs DOM binding and `Invoke-WebRequest`:
 
 ```powershell
@@ -110,6 +123,8 @@ The direct publish form is:
   -c Release -r browser-wasm -o .\.WorkDir\build\publish\BrowserFlavors\web /p:UseAppHost=false `
   /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false --no-restore
 ```
+
+</details>
 
 Measure any published browser payload:
 
@@ -168,9 +183,14 @@ Start the CLI from the PSWasm repository root and leave it running:
 .\tests\BrowserDomSmoke\Invoke-BrowserDomSmoke.ps1
 ```
 
+<details>
+<summary>Smoke startup options and run ID allocation</summary>
+
 By default, it publishes BrowserHost with `--no-restore`, copies the published assets and smoke fixture into `.WorkDir/TestResults/BrowserDomSmoke/<runId>/site/`, starts its own `dotnet serve`, and prints a run ID and URL. Use `-SkipPublish` only when the existing BrowserHost publish is current. `-Port` selects an unused port (default `5010`), and `-TimeoutSeconds` controls the report wait after server startup (default `180`).
 
 New run IDs use the readable UTC format `yyyyMMdd-HHmmssZ`, such as `20260917-143025Z`. Existing names are skipped using suffixes `-02` through `-999`, with allocation serialized by an exclusive lock so script processes do not reuse one another's run folders. The empty `.WorkDir/TestResults/BrowserDomSmoke/.run-id.lock` file remains in place; do not delete it while allocators may be running. Existing GUID-named runs and their evidence are preserved, and legacy GUID report IDs remain supported with the same exact-match, waiting-state, and deadline checks.
+
+</details>
 
 Use MCP to open the printed URL in a dedicated tab, then evaluate:
 
@@ -189,6 +209,9 @@ Replace `<runId>` with the printed ID. `-ResultPath` also accepts an absolute pa
 
 The submit command validates the report schema, run ID, timestamps, and expected assertions before creating `result.json`. A passing report must contain every expected assertion in order with no failures or errors. A rejected submission does not complete the waiting run. The original CLI exits `0` for a validated pass or `1` for a failed report, timeout, or server cleanup failure, and stops only the server it started. Read that original exit status before reporting success. Close only the MCP tab created for the test after capturing the report.
 
+<details>
+<summary>Per-run evidence files</summary>
+
 Each run keeps its local evidence:
 
 ```text
@@ -201,9 +224,14 @@ Each run keeps its local evidence:
   server.err.log
 ```
 
+</details>
+
 The assertions cover DOM events and storage bindings, JavaScript runtime/session APIs, external script ordering, browser errors, and cleanup that restores the affected storage values. The browser profile belongs to VS Code; the test creates no standalone profile. SDKs and tool caches remain shared. This workflow needs MCP orchestration to run the browser assertions and return their report; the PowerShell script does not connect to MCP itself or complete unattended from one command. It does not exercise a live Azure sign-in.
 
 ## Repository Layout
+
+<details>
+<summary>Runtime, samples, and test project directories</summary>
 
 ```text
 src/PowerShell.Wasm
@@ -227,6 +255,8 @@ tests/BrowserFlavorSmoke
   Browser package flavor smoke test for publish shape, payload measurement, and feature-gated command behavior.
 ```
 
+</details>
+
 ## GitHub Pages
 
 This repo deploys the browser host with GitHub Actions. After the workflow succeeds, the static loader is available at:
@@ -234,6 +264,9 @@ This repo deploys the browser host with GitHub Actions. After the workflow succe
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/app.js"></script>
 ```
+
+<details>
+<summary>Hosted flavor and versioned loader alternatives</summary>
 
 The Pages artifact also includes hosted flavor loaders:
 
@@ -252,3 +285,5 @@ Manual Pages workflow runs can set `hosted_version`, for example `v0.1.0`, to pu
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>
 ```
+
+</details>

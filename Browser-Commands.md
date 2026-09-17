@@ -109,6 +109,17 @@ The browser loader colors stream output by default:
 
 The generated DOM uses classes such as `pswasm-stream-error`, `pswasm-stream-warning`, and `pswasm-stream-information` so host pages can override the colors.
 
+<!-- pswasm-codepen:08-streams-error-handling -->
+<details>
+<summary>View lesson 8 preview: Streams &amp; Error Handling</summary>
+
+[![Streams & Error Handling lesson preview](images/codepen/08-streams-error-handling.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 8](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:08-streams-error-handling -->
+
 ## Object Pipeline Commands
 
 The browser-safe object pipeline command set includes:
@@ -144,3 +155,14 @@ When a static page should render generated markup, keep rendering explicit:
 ```powershell
 $Rows | ConvertTo-Html -Fragment -Property Id,Name,Status | Set-DomHtml '#output'
 ```
+
+<!-- pswasm-codepen:04-objects-pipelines -->
+<details>
+<summary>View lesson 4 preview: Objects &amp; Pipelines</summary>
+
+[![Objects & Pipelines lesson preview](images/codepen/04-objects-pipelines.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 4](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:04-objects-pipelines -->

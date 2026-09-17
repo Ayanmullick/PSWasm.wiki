@@ -14,6 +14,9 @@ The browser-safe operator set currently includes:
 * collection/string helpers: `-contains`, `-notcontains`, `-in`, `-notin`, `-join`, `-split`, `-f`
 * pipeline chain: `&&`, `||`
 
+<details>
+<summary>Operator examples: collections, conditionals, and null handling</summary>
+
 When the left side is a collection, comparison, wildcard, and regex match operators return the matching collection elements instead of a Boolean, following PowerShell's normal filtering behavior:
 
 ```powershell
@@ -47,9 +50,25 @@ $Trimmed = $MaybeText?.Trim() ?? ''
 ($Rows?.Name) -join ','
 ```
 
+</details>
+
+<!-- pswasm-codepen:02-variables-strings-operators -->
+<details>
+<summary>View lesson 2 preview: Variables, Strings &amp; Operators</summary>
+
+[![Variables, Strings & Operators lesson preview](images/codepen/02-variables-strings-operators.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:02-variables-strings-operators -->
+
 ## Arrays
 
 Comma arrays and `@(...)` array subexpressions are both supported. `@(...)` runs its contents as PowerShell statements and captures output into an array, so assignments do not become output:
+
+<details>
+<summary>Array, subexpression, and Boolean conversion examples</summary>
 
 ```powershell
 $Values = @(Write-Output 'left'; Write-Output 'right')
@@ -78,6 +97,19 @@ Boolean conversion follows PowerShell's collection rule: an empty array is `$fal
 if (@($false)) { 'true' } else { 'false' }
 if (@($false,$false)) { 'true' } else { 'false' }
 ```
+
+</details>
+
+<!-- pswasm-codepen:03-collections-hashtables -->
+<details>
+<summary>View lesson 3 preview: Collections &amp; Hashtables</summary>
+
+[![Collections & Hashtables lesson preview](images/codepen/03-collections-hashtables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:03-collections-hashtables -->
 
 ## Primitive Casts
 
@@ -123,6 +155,9 @@ PSWasm does not expose the static `[regex]` type, file-backed `Select-String`, f
 
 Double-quoted strings and expandable here-strings support variable expansion, braced variable expansion, environment variable expansion, and `$()` subexpressions:
 
+<details>
+<summary>Variable expansion and here-string examples</summary>
+
 ```powershell
 $Token = @{Token='abc123'}
 "Bearer $($Token.Token)"
@@ -144,11 +179,20 @@ requests
 '@
 ```
 
+</details>
+
 Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior. The newline immediately before the here-string closing delimiter is not part of the string, matching PowerShell's normal here-string shaping.
+
+<!-- pswasm-codepen:02-variables-strings-operators-strings -->
+[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:02-variables-strings-operators-strings -->
 
 ## Authoring Syntax
 
 Line comments, region comments, block comments, backtick line continuation, and implicit line continuation after PowerShell continuation tokens are supported as authoring syntax:
+
+<details>
+<summary>Comments and line continuation examples</summary>
 
 ```powershell
 #region setup
@@ -165,11 +209,16 @@ $Total = 1 +
 #endregion
 ```
 
+</details>
+
 These forms affect tokenization and statement-boundary parsing only. They do not add host features, files, providers, or desktop-specific behavior.
 
 ## Parenthesized Command and Script Expressions
 
 Parenthesized command, pipeline, and semicolon- or newline-separated script expressions can be used where an expression is expected:
+
+<details>
+<summary>Command and script expression examples</summary>
 
 ```powershell
 if ((Write-Output 'x') -eq 'x') {
@@ -196,11 +245,16 @@ $Multiline[1]
 (Write-Output ' padded '; Write-Output 'ignored')[0].Trim()
 ```
 
+</details>
+
 The command, pipeline, or script output is captured from the success stream and then used as the expression value. No output becomes `$null`, one output item becomes that scalar value, and multiple output items become an array-like value. This is intentionally browser-safe command execution; it does not add native process invocation.
 
 ## Hashtables
 
 Hashtable literals support bareword, quoted, variable, and parenthesized expression keys:
+
+<details>
+<summary>Hashtable and object literal examples</summary>
 
 ```powershell
 $ClientKey = '#client-id'
@@ -215,6 +269,8 @@ $Object = [pscustomobject]@{ Name = 'PSWasm'; Value = 42 }
 $Ordered = [ordered]@{ First = 'one'; Second = 'two' }
 ```
 
+</details>
+
 Hashtable values and browser-safe typed hashtable literals can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
 
 Quoted and computed member names are supported for dictionary-like browser-safe values:
@@ -226,9 +282,16 @@ $Map.$MemberName
 $Map.('#' + 'client-id')
 ```
 
+<!-- pswasm-codepen:03-collections-hashtables-hashtables -->
+[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:03-collections-hashtables-hashtables -->
+
 ## Member and Index Assignment
 
 Mutable browser-safe values support normal PowerShell-style member and index assignment:
+
+<details>
+<summary>Member, index, and environment assignment examples</summary>
 
 ```powershell
 $Map = @{Name='PSWasm'; Status='Preview'}
@@ -257,6 +320,8 @@ $env:PSWASM_MODE = 'browser'
 $env:PSWASM_MODE += '-safe'
 ```
 
+</details>
+
 This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. Compound assignment and increment/decrement use the same browser-safe operator semantics as variable assignment. Standalone increment/decrement statements do not emit output; parenthesized prefix/postfix expressions return values like PowerShell. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
 
 ## Splatting
@@ -273,6 +338,11 @@ The browser-safe splatting subset includes:
 PSWasm accepts common script/function metadata attributes such as `[CmdletBinding()]` and `[OutputType(...)]` before `param(...)` blocks, but treats them as browser-safe authoring metadata rather than enforcing advanced-function behavior. DSC resources and native command splatting behavior are outside the browser-safe scope.
 
 ## Control Flow and Functions
+
+Conditionals, loops, switch matching, functions, and script blocks are supported in the browser-safe subset.
+
+<details>
+<summary>Control flow, function, and script-block examples</summary>
 
 ```powershell
 $value = 3
@@ -329,9 +399,22 @@ $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Nam
 1..2 | % { param($item) 'item:' + $item }
 ```
 
+</details>
+
 Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Primitive parameter types use the browser-safe cast allowlist above, including `[switch]` parameters as boolean switch values. Simple literal `[ValidateSet(...)]` values are enforced case-insensitively. Other metadata attributes are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding or advanced validation attributes in this browser-safe subset. Dynamic parameters are not included yet.
 
 The browser-safe call operator invokes script blocks, supports simple `param(...)` binding and `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
+
+<!-- pswasm-codepen:05-functions-control-flow -->
+<details>
+<summary>View lesson 5 preview: Functions &amp; Control Flow</summary>
+
+[![Functions & Control Flow lesson preview](images/codepen/05-functions-control-flow.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 5](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:05-functions-control-flow -->
 
 ## Error Handling
 
@@ -347,7 +430,16 @@ try {
 }
 ```
 
+<!-- pswasm-codepen:08-streams-error-handling-errors -->
+[Open the playground and select lesson 8](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:08-streams-error-handling-errors -->
+
 ## Data and Pipeline Examples
+
+These examples cover variables, pipeline transformations, JSON/CSV conversion, formatting, sorting, and grouping.
+
+<details>
+<summary>Data conversion and pipeline examples</summary>
 
 ```powershell
 Set-Variable -Name BrowserName -Value 'PSWasm'
@@ -397,3 +489,16 @@ csv,8' | ConvertFrom-Csv | Select-Object -ExpandProperty Name
 @('b','a','b') | Group-Object | Sort-Object Name
 @{Name='one'; Value=1} | Out-String
 ```
+
+</details>
+
+<!-- pswasm-codepen:06-json-csv-data -->
+<details>
+<summary>View lesson 6 preview: JSON &amp; CSV Data</summary>
+
+[![JSON & CSV Data lesson preview](images/codepen/06-json-csv-data.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 6](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:06-json-csv-data -->

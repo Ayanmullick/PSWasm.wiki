@@ -30,6 +30,17 @@ For DOM-only script blocks that update existing page elements directly, use `dat
 
 Inline PowerShell blocks share one PSWasm runtime session by default. Variables, functions, preferences, `$Error`, and DOM session handles created in an earlier block are available to later blocks.
 
+<!-- pswasm-codepen:01-hello-pswasm -->
+<details>
+<summary>View lesson 1 preview: Hello, PSWasm</summary>
+
+[![Hello, PSWasm lesson preview](images/codepen/01-hello-pswasm.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 1](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:01-hello-pswasm -->
+
 ## External `.ps1` Scripts
 
 PowerShell can also live in a same-origin `.ps1` file referenced from the page. External and inline `type="pwsh"` scripts run in document order and share the same default session:
@@ -103,6 +114,17 @@ The browser DevTools console is still JavaScript. To call PSWasm from DevTools, 
 const pswasm = await import("https://ayanmullick.github.io/PSWasm/app.js?v=latest")
 console.log(await pswasm.executePowerShell("Write-Output 'hello'"))
 ```
+
+<!-- pswasm-codepen:07-persistent-session -->
+<details>
+<summary>View lesson 7 preview: Persistent Session</summary>
+
+[![Persistent Session lesson preview](images/codepen/07-persistent-session.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+
+</details>
+
+[Open the playground and select lesson 7](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+<!-- /pswasm-codepen:07-persistent-session -->
 
 ## Cache Busting
 
