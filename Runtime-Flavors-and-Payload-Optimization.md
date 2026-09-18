@@ -37,14 +37,14 @@ Use `AzAuth` for Azure user-authenticated browser apps. `AzAuth` includes the br
 
 ## Publish Clean Flavors
 
-Run these commands from the PSWasm repository root with dependencies already restored. Each feature combination has a separate intermediate directory under `.WorkDir/build/obj/`; restore `core`, `web`, and `full`/`AzAuth` with their matching flags before using `-NoRestore` or `--no-restore`. Agent-run restores and dependency downloads require explicit user approval.
+Run these commands from the repository root in PowerShell 7 (`pwsh -NoProfile`) with the .NET SDK and WebAssembly workload installed. The publisher restores dependencies by default. Each feature combination has a separate intermediate directory under `.WorkDir/build/obj/`; use `-NoRestore` or `--no-restore` only after restoring that combination with its matching feature flags.
 
-The publish helper scopes its child tools' temporary storage to `.WorkDir/temp/`. For direct tool commands, use `tools/Invoke-WorkspaceCommand.ps1` as shown below. See [[Build and Validation|Build-and-Validation]] for the workspace layout. Preserve `.WorkDir/checkouts/`, including its independent Git repositories; never clean `.WorkDir/` as a whole.
+See [[Build and Validation|Build-and-Validation]] for prerequisites, output locations, and packaging checks.
 
 Use the helper to publish clean output folders and measure each payload:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full -NoRestore
+.\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full
 ```
 
 The output is written under:
@@ -64,14 +64,14 @@ Pass `-IncludeSampleHost` only when you intentionally want to keep the sample ho
 For a single flavor:
 
 ```powershell
-.\tools\Publish-BrowserFlavors.ps1 -Flavor web -NoRestore
+.\tools\Publish-BrowserFlavors.ps1 -Flavor web
 ```
 
 To create folders that can be served directly from a static host:
 
 ```powershell
 .\tools\Publish-BrowserFlavors.ps1 -Flavor core,web,AzAuth,full `
-  -HostedRoot .\.WorkDir\build\publish\BrowserFlavorHosted -HostedVersion v0.1.0 -NoRestore
+  -HostedRoot .\.WorkDir\build\publish\BrowserFlavorHosted -HostedVersion v0.1.0
 ```
 
 That produces this host-ready shape:
@@ -118,9 +118,9 @@ The unversioned flavor folders are convenient aliases. Versioned folders are bet
 For raw `dotnet publish` use:
 
 ```powershell
-.\tools\Invoke-WorkspaceCommand.ps1 dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj `
+dotnet publish .\samples\BrowserHost\PSWasm.BrowserHost.csproj `
   -c Release -r browser-wasm -o .\.WorkDir\build\publish\BrowserFlavors\web /p:UseAppHost=false `
-  /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false --no-restore
+  /p:PSWasmEnableDom=true /p:PSWasmEnableWeb=true /p:PSWasmEnableCrypto=false /p:PSWasmEnableAzureAuth=false
 ```
 
 Raw `dotnet publish` keeps the BrowserHost demo files. For static app consumption, copy only `app.js`, `app.d.ts`, and `_framework/**` from the selected flavor output.
@@ -145,7 +145,7 @@ Use a clean publish folder for size comparisons. Reusing an old publish folder c
 Run the browser flavor smoke test after changing feature flags, publish shape, or package-size behavior:
 
 ```powershell
-.\tests\BrowserFlavorSmoke\Invoke-BrowserFlavorSmoke.ps1 -NoRestore
+.\tests\BrowserFlavorSmoke\Invoke-BrowserFlavorSmoke.ps1
 ```
 
 The smoke test verifies command exclusions, package-only output shape, expected framework assets, hosted folder shape, and auth bridge presence for `core`, `web`, `AzAuth`, and `full`.
