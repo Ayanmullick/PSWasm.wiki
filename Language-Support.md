@@ -56,11 +56,11 @@ $Trimmed = $MaybeText?.Trim() ?? ''
 <details>
 <summary>View lesson 2 preview: Variables, Strings &amp; Operators</summary>
 
-[![Variables, Strings & Operators lesson preview](images/codepen/02-variables-strings-operators.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+[![Variables, Strings & Operators lesson preview](images/codepen/02-variables-strings-operators.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
 
 </details>
 
-[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:02-variables-strings-operators -->
 
 ## Arrays
@@ -104,11 +104,11 @@ if (@($false,$false)) { 'true' } else { 'false' }
 <details>
 <summary>View lesson 3 preview: Collections &amp; Hashtables</summary>
 
-[![Collections & Hashtables lesson preview](images/codepen/03-collections-hashtables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+[![Collections & Hashtables lesson preview](images/codepen/03-collections-hashtables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
 
 </details>
 
-[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:03-collections-hashtables -->
 
 ## Primitive Casts
@@ -184,7 +184,7 @@ requests
 Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior. The newline immediately before the here-string closing delimiter is not part of the string, matching PowerShell's normal here-string shaping.
 
 <!-- pswasm-codepen:02-variables-strings-operators-strings -->
-[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:02-variables-strings-operators-strings -->
 
 ## Authoring Syntax
@@ -283,7 +283,7 @@ $Map.('#' + 'client-id')
 ```
 
 <!-- pswasm-codepen:03-collections-hashtables-hashtables -->
-[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:03-collections-hashtables-hashtables -->
 
 ## Member and Index Assignment
@@ -409,11 +409,11 @@ The browser-safe call operator invokes script blocks, supports simple `param(...
 <details>
 <summary>View lesson 5 preview: Functions &amp; Control Flow</summary>
 
-[![Functions & Control Flow lesson preview](images/codepen/05-functions-control-flow.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+[![Functions & Control Flow lesson preview](images/codepen/05-functions-control-flow.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
 
 </details>
 
-[Open the playground and select lesson 5](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 5](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:05-functions-control-flow -->
 
 ## Error Handling
@@ -431,7 +431,7 @@ try {
 ```
 
 <!-- pswasm-codepen:08-streams-error-handling-errors -->
-[Open the playground and select lesson 8](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 8](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:08-streams-error-handling-errors -->
 
 ## Data and Pipeline Examples
@@ -496,9 +496,9 @@ csv,8' | ConvertFrom-Csv | Select-Object -ExpandProperty Name
 <details>
 <summary>View lesson 6 preview: JSON &amp; CSV Data</summary>
 
-[![JSON & CSV Data lesson preview](images/codepen/06-json-csv-data.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237)
+[![JSON & CSV Data lesson preview](images/codepen/06-json-csv-data.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
 
 </details>
 
-[Open the playground and select lesson 6](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 6](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:06-json-csv-data -->

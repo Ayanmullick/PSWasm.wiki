@@ -5,7 +5,7 @@ This page contains the reference details for PSWasm-specific DOM cmdlets. These 
 See [[DOM Cmdlets|DOM-Cmdlets]] for the conceptual model, browser event flow, storage binding flow, and safety boundary.
 
 <!-- pswasm-codepen:09-browser-dom-interaction-reference -->
-[Open the playground and select lesson 9](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237).
+[Open the playground and select lesson 9](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:09-browser-dom-interaction-reference -->
 
 ## Command Index
