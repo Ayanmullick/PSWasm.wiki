@@ -15,7 +15,39 @@ The browser-safe operator set currently includes:
 * pipeline chain: `&&`, `||`
 
 <details>
-<summary>Operator examples: collections, conditionals, and null handling</summary>
+<summary>Operator examples: operand order, collections, conditionals, and null handling</summary>
+
+The left operand determines how `+` and `*` treat their values: a number uses numeric arithmetic, a string concatenates or repeats, and an array concatenates or repeats its elements. Compound assignments such as `+=` and `*=` use the same rules.
+
+```powershell
+2 + '3'                    # 5
+'2' + 3                    # '23'
+3 * '2'                    # 6
+'2' * 3                    # '222'
+$Values = @(1,2) + $null
+$Values.Count              # 3; the appended null remains an element
+$Repeated = ([int[]]@(1,2)) * 2
+$Repeated -join ','        # '1,2,1,2'
+$Repeated -is [int[]]      # True; repetition preserves the array element type
+```
+
+Array addition creates an `object[]`, appending a scalar or each top-level element of another array. String concatenation with an array joins its elements using `$OFS`. Hashtable addition creates a new merged hashtable without modifying the inputs; duplicate keys, including case-only differences, raise an error:
+
+```powershell
+$Combined = @{Name='PSWasm'} + @{Mode='browser'}
+$Combined.Count            # 2
+try { @{Name='first'} + @{name='second'} } catch { 'duplicate key' }
+```
+
+Scalar comparisons also respect operand order: strings compare as text, while numeric operands compare numerically. Null is distinct from both an empty string and zero:
+
+```powershell
+'01' -eq 1                 # False
+1 -eq '01'                 # True
+'10' -lt '2'               # True (text comparison)
+$null -eq ''               # False
+$null -eq 0                # False
+```
 
 When the left side is a collection, comparison, wildcard, and regex match operators return the matching collection elements instead of a Boolean, following PowerShell's normal filtering behavior:
 
@@ -215,7 +247,7 @@ These forms affect tokenization and statement-boundary parsing only. They do not
 
 ## Parenthesized Command and Script Expressions
 
-Parenthesized command, pipeline, and semicolon- or newline-separated script expressions can be used where an expression is expected:
+Plain parentheses group a single expression, assignment, command, or pipeline (including a pipeline chain). They do not enclose a list of separate statements. Use `$()` for semicolon- or newline-separated statements, or `@()` to always capture their output as an array:
 
 <details>
 <summary>Command and script expression examples</summary>
@@ -232,22 +264,22 @@ if (('pipe' | Write-Output) -eq 'pipe') {
     'pipeline ok'
 }
 
-$Grouped = (Write-Output 'a'; Write-Output 'b')
+$Grouped = (Write-Output 'a','b')
 $Grouped.Count
 $Grouped[0]
 
-$Multiline = (
+$Multiline = $(
     Write-Output 'line-a'
     Write-Output 'line-b'
 )
 $Multiline[1]
 
-(Write-Output ' padded '; Write-Output 'ignored')[0].Trim()
+$(Write-Output ' padded '; Write-Output 'ignored')[0].Trim()
 ```
 
 </details>
 
-The command, pipeline, or script output is captured from the success stream and then used as the expression value. No output becomes `$null`, one output item becomes that scalar value, and multiple output items become an array-like value. This is intentionally browser-safe command execution; it does not add native process invocation.
+Parenthesized commands and `$()` capture success-stream output as an expression value: no output becomes `$null`, one item becomes that scalar value, and multiple items become an array-like value. Line continuation within a single parenthesized pipeline is supported; `(Write-Output 'a'; Write-Output 'b')` is a parse error. This is browser-safe command execution and does not add native process invocation.
 
 ## Hashtables
 
@@ -316,24 +348,37 @@ $Items[0] += '1'
 $Numbers = @(1,2)
 $Numbers[1]--
 
+$Mixed = @(1,'text')
+$Mixed[0] = 'replacement'   # object[] accepts a different value type
+$Mixed[-1] = $null
+$Typed = [int[]]@(1,2)
+$Typed[0] = '3'            # converted to int 3
+$Typed[1] = $null          # converted to int 0
+try { $Typed[0] = 'bad' } catch { 'conversion error' }
+$Typed[0]                  # still 3 after the failed assignment
+
 $env:PSWASM_MODE = 'browser'
 $env:PSWASM_MODE += '-safe'
 ```
 
 </details>
 
-This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. Compound assignment and increment/decrement use the same browser-safe operator semantics as variable assignment. Standalone increment/decrement statements do not emit output; parenthesized prefix/postfix expressions return values like PowerShell. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
+This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. Indexed assignment uses the collection's element type, not the previous value's type: `object[]` accepts mixed values, while typed arrays and lists convert replacements to their element type. Invalid conversions, numeric overflow, and out-of-range array indexes raise errors without replacing the existing element.
+
+Compound assignment and increment/decrement use the same browser-safe operator semantics as variable assignment. Standalone increment/decrement statements do not emit output; parenthesized prefix/postfix expressions return values like PowerShell. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
 
 ## Splatting
 
 The browser-safe splatting subset includes:
 
-* hashtable splatting for named parameters, such as `Write-Output @{InputObject='value'}`
+* hashtable splatting for named parameters, such as `$Parameters = @{InputObject='value'}; Write-Output @Parameters`
 * array splatting for positional arguments, such as `Invoke-Thing @Arguments`
 * multiple splatted objects in one command
 * explicit named parameters overriding splatted hashtable values
 * forwarding script-function parameters with `@PSBoundParameters`
 * forwarding unbound positional arguments with `@args`
+
+For script functions, explicit named parameters override matching splatted values regardless of argument order. Duplicate bindings of a declared parameter from separate hashtable splats raise an error unless an explicit named argument overrides that parameter. Array splats supply positional values; strings such as `'-Name'` inside an array remain values rather than becoming parameter names.
 
 PSWasm accepts common script/function metadata attributes such as `[CmdletBinding()]` and `[OutputType(...)]` before `param(...)` blocks, but treats them as browser-safe authoring metadata rather than enforcing advanced-function behavior. DSC resources and native command splatting behavior are outside the browser-safe scope.
 
@@ -402,6 +447,32 @@ $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Nam
 </details>
 
 Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Primitive parameter types use the browser-safe cast allowlist above, including `[switch]` parameters as boolean switch values. Simple literal `[ValidateSet(...)]` values are enforced case-insensitively. Other metadata attributes are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding or advanced validation attributes in this browser-safe subset. Dynamic parameters are not included yet.
+
+Named script-function calls accept declared aliases and unambiguous parameter-name prefixes. Switches do not consume positional arguments: `-Flag Ada` turns the switch on and leaves `Ada` for the next positional parameter. Use `-Flag:$false` to pass an explicit false switch value. Repeated explicit bindings of the same parameter and ambiguous prefixes raise errors.
+
+<details>
+<summary>Function switches, aliases, splats, and bound parameters</summary>
+
+```powershell
+function Show-Binding {
+    param([switch]$Flag, [Alias('n')]$Name='default')
+    "$Flag|$Name|bound=$($PSBoundParameters.Count)"
+}
+
+Show-Binding -Flag Ada             # True|Ada|bound=2
+Show-Binding -Flag:$false Ada      # False|Ada|bound=2
+Show-Binding -n Ada                # False|Ada|bound=1
+Show-Binding -Na Ada               # False|Ada|bound=1
+Show-Binding                       # False|default|bound=0
+$Options = @{Flag=$false; Name='splat'}
+Show-Binding -Name explicit @Options # False|explicit|bound=2
+```
+
+`$PSBoundParameters` contains supplied function parameters under their canonical names, including supplied false or null values. Omitted parameters and default values are excluded. Defaults are evaluated after supplied values are bound, so a default expression can refer to another supplied parameter. `@PSBoundParameters` forwards those supplied values to another function.
+
+</details>
+
+Built-in switches also preserve positional arguments and honor explicit false values, for example `Get-Variable -ValueOnly Name` and `Sort-Object -Descending:$false Length`.
 
 The browser-safe call operator invokes script blocks, supports simple `param(...)` binding and `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
 

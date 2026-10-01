@@ -24,6 +24,16 @@ The implementation keeps source-reference comments in the new language/runtime f
 
 The operator vocabulary and precedence are adapted from `TokenTraits`; execution semantics live in the PSWasm browser executor.
 
+## Custom Command Switches
+
+Custom C# commands implementing `IPowerShellWasmCommand` can declare switch parameter names through `SwitchParameters`:
+
+```csharp
+public IReadOnlyCollection<string> SwitchParameters => ["Compact"];
+```
+
+The binder then treats `-Compact` as a switch without consuming the following positional argument, and accepts `-Compact:$false`. The interface supplies an empty default collection, so existing command implementations do not need to add the property unless they expose switches. Implementations receive the resulting values in `PowerShellWasmCommandContext.Parameters`.
+
 ## Browser Safety Boundary
 
 Full `System.Management.Automation` parity still requires explicitly excluding desktop/server features such as:
