@@ -7,7 +7,7 @@ PSWasm supports a useful browser-safe subset of PowerShell language syntax. The 
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, compound assignment, postfix variable statements, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `$var++`, `$var--`, `$condition ? 'yes' : 'no'`, `$item?.Name`, `??`, `??=`
+* grouped assignment, compound assignment, prefix/postfix mutation, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `++$var`, `$var--`, `$condition ? 'yes' : 'no'`, `$item?.Name`, `??`, `??=`
 * logical and bitwise: `!`, `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
@@ -29,6 +29,36 @@ $Values.Count              # 3; the appended null remains an element
 $Repeated = ([int[]]@(1,2)) * 2
 $Repeated -join ','        # '1,2,1,2'
 $Repeated -is [int[]]      # True; repetition preserves the array element type
+```
+
+Numeric arithmetic preserves `int`, `long`, `double`, or `decimal` according to its operands; `byte` promotes to `int`, and `decimal` takes precedence over `double`. Integer overflow promotes the result to `double`; decimal overflow raises an error. Exact integer division keeps the integer type, while fractional integer division produces `double`:
+
+```powershell
+([long]8 / 2) -is [long]   # True
+5 / 2                     # 2.5
+(5 / 2) -is [double]      # True
+[decimal]'1.5' - [decimal]'0.2' # 1.3
+```
+
+Integer and decimal `/` or `%` by zero raise errors. Double arithmetic follows floating-point rules, producing Infinity or NaN. Unary `+` and `-` convert supported numeric strings, booleans, and null to numbers:
+
+```powershell
+try { 1 / 0 } catch { 'division error' }
+[double]1 / 0             # Positive infinity
+[double]1 % 0             # NaN
++'0x10'                   # 16
+-$true                    # -1
++$null                    # 0
+```
+
+`++` and `--` accept numeric values or null and reject strings and booleans, including environment-variable values stored as strings. Prefix mutation returns the new value; postfix mutation returns the original value. Standalone mutation statements emit no output. Parentheses or a pipeline emit the value; assignment captures it:
+
+```powershell
+$Count = 1
+$Count++                  # No output; Count is 2
+$Before = $Count++        # Before is 2; Count is 3
+(++$Count)                # 4
+$Count++ | Write-Output   # 4; Count is now 5
 ```
 
 Array addition creates an `object[]`, appending a scalar or each top-level element of another array. String concatenation with an array joins its elements using `$OFS`. Hashtable addition creates a new merged hashtable without modifying the inputs; duplicate keys, including case-only differences, raise an error:
@@ -114,6 +144,16 @@ $x
 @(, (1,2)).Count
 ```
 
+When `@(...)` contains only a mutation expression, it captures that expression's value. A trailing semicolon does not change that. With multiple statements, standalone mutations emit no output; `$()` also uses statement-output rules:
+
+```powershell
+$x = 0
+@(++$x)                   # Array containing 1
+@($x++;)                  # Array containing 1; x is now 2
+@(++$x; 'tail')           # Array containing only 'tail'
+$(++$x)                   # No output
+```
+
 Standalone `$()` subexpressions also run PowerShell statements, but shape output like a normal expression: no output becomes `$null`, one output item becomes that scalar, and multiple output items become an array-like value.
 
 ```powershell
@@ -159,6 +199,8 @@ The browser-safe cast subset accepts common primitive type literals and primitiv
 ```
 
 Supported scalar cast names include `string`, `bool`, `switch`, `int`, `long`, `double`, `decimal`, `byte`, `object`, and `void`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`.
+
+Persistent typed-variable constraints such as `[int]$Count = 1` are not implemented; cast assigned values explicitly when conversion is needed.
 
 The browser-safe .NET allowlist also supports date/time and collection casts such as:
 
@@ -474,7 +516,29 @@ Show-Binding -Name explicit @Options # False|explicit|bound=2
 
 Built-in switches also preserve positional arguments and honor explicit false values, for example `Get-Variable -ValueOnly Name` and `Sort-Object -Descending:$false Length`.
 
-The browser-safe call operator invokes script blocks, supports simple `param(...)` binding and `$args`, and exposes piped values through `$input`. It does not launch native processes or unrestricted host commands.
+The browser-safe call operator `&` invokes a script block or the name of a registered browser command or script function. Script blocks and functions share named, alias, unambiguous prefix, switch, and splat binding. They expose supplied parameters through `$PSBoundParameters`, remaining arguments through `$args`, and piped values through `$input`.
+
+Script-block and function calls use a child scope: local variable assignments and function definitions are restored on return or error. Output and other streams flow back to the caller. `&` is language syntax, so it is not listed by `Get-Command`.
+
+<details>
+<summary>Call a script block or command by name</summary>
+
+```powershell
+$block = { param([switch]$Flag, [Alias('n')]$Name) "$Flag|$Name" }
+& $block -Flag -n Ada              # True|Ada
+& $block -Flag:$false -Na Grace    # False|Grace
+$Options = @{Flag=$false; Name='Lin'}
+& $block @Options                 # False|Lin
+
+& 'Write-Output' 'named command'
+$CommandName = 'Show-Binding'     # The function defined above
+& $CommandName -Name Ada
+1..2 | & { param($Scale) foreach ($item in $input) { $item * $Scale } } -Scale 10
+```
+
+</details>
+
+A string target is a command name; `& 'Write-Output text'` does not parse or evaluate that string as script text. The operator does not run files, native executables, or unregistered host commands.
 
 <!-- pswasm-codepen:05-functions-control-flow -->
 <details>
@@ -491,11 +555,13 @@ The browser-safe call operator invokes script blocks, supports simple `param(...
 
 The `try` / `catch` / `finally` support follows the browser-safe subset of PowerShell terminating error handling. Untyped `catch` blocks catch PSWasm runtime errors, `finally` always runs, and caught errors are available as `$_` / `$PSItem` with fields such as `Message`, `Exception`, and `FullyQualifiedErrorId`.
 
+`Exception` is a browser-safe data descriptor containing `Message` and `TypeName`, rather than a reflected CLR exception. Earlier PSWasm versions exposed `Exception` as a type-name string; scripts using that value should now use `$_.Exception.TypeName`. The existing `$_.Message` remains available, and `$_.Exception.Message` follows the familiar PowerShell access pattern.
+
 ```powershell
 try {
     throw 'boom'
 } catch {
-    $_.Message
+    $_.Exception.Message
 } finally {
     'cleanup'
 }
