@@ -154,7 +154,7 @@ $x = 0
 $(++$x)                   # No output
 ```
 
-Standalone `$()` subexpressions also run PowerShell statements, but shape output like a normal expression: no output becomes `$null`, one output item becomes that scalar, and multiple output items become an array-like value.
+Standalone `$()` subexpressions also run PowerShell statements and capture success output: one item becomes that scalar, and multiple items become an array-like value. No output behaves like `$null` in scalar expressions but contributes no items when enumerated; an explicit `$null` contributes one item.
 
 ```powershell
 $single = $(Write-Output 'x')
@@ -321,7 +321,20 @@ $(Write-Output ' padded '; Write-Output 'ignored')[0].Trim()
 
 </details>
 
-Parenthesized commands and `$()` capture success-stream output as an expression value: no output becomes `$null`, one item becomes that scalar value, and multiple items become an array-like value. Line continuation within a single parenthesized pipeline is supported; `(Write-Output 'a'; Write-Output 'b')` is a parse error. This is browser-safe command execution and does not add native process invocation.
+Parenthesized commands and `$()` capture success-stream output as an expression value using the same zero/one/many rules above. Warning, error, information, verbose, and debug records remain separate from the captured value. `Write-Host` produces information-stream output, so it is not captured as success output.
+
+Ordinary expression output and `Write-Output` enumerate collections one level at a time. Strings, hashtables, and custom objects remain single values. `Write-Output -NoEnumerate` preserves a collection as one pipeline record:
+
+```powershell
+@($null).Count                         # 1: an explicit null item
+@(& {}).Count                          # 0: no output
+@(Write-Output 1,2).Count               # 2
+@(Write-Output -NoEnumerate 1,2).Count  # 1
+$result = & { Write-Host 'visible'; 42 }
+$result                               # 42; host text was not captured
+```
+
+Line continuation within a single parenthesized pipeline is supported; `(Write-Output 'a'; Write-Output 'b')` is a parse error. This is browser-safe command execution and does not add native process invocation.
 
 ## Hashtables
 
@@ -390,6 +403,11 @@ $Items[0] += '1'
 $Numbers = @(1,2)
 $Numbers[1]--
 
+$i = 0
+$a = @(10,20)
+$old = $a[$i++]++
+"$old|$i|$($a -join ',')"   # 10|1|11,20: the index is evaluated once
+
 $Mixed = @(1,'text')
 $Mixed[0] = 'replacement'   # object[] accepts a different value type
 $Mixed[-1] = $null
@@ -408,6 +426,8 @@ $env:PSWASM_MODE += '-safe'
 This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. Indexed assignment uses the collection's element type, not the previous value's type: `object[]` accepts mixed values, while typed arrays and lists convert replacements to their element type. Invalid conversions, numeric overflow, and out-of-range array indexes raise errors without replacing the existing element.
 
 Compound assignment and increment/decrement use the same browser-safe operator semantics as variable assignment. Standalone increment/decrement statements do not emit output; parenthesized prefix/postfix expressions return values like PowerShell. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
+
+Compound assignment and increment/decrement capture the target once, so receiver, computed member-name, and index expressions are not repeated during the write. For ordinary index assignment (`$Items[$Index] = ...`), the right-hand side runs before the collection and index expressions; ordinary member assignment captures the receiver and member name before the right-hand side. With `??=`, a non-null target skips the right-hand side but still runs the setter, so assignment restrictions still apply.
 
 ## Splatting
 

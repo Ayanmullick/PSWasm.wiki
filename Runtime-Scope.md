@@ -75,7 +75,19 @@ The browser-safe common parameter subset includes:
 * append capture syntax such as `-OutVariable +captured`
 * accepted no-op parameters for browser commands that do not use them yet: `-OutBuffer`, `-WhatIf`, `-Confirm`
 
-`-PipelineVariable` / `-pv` captures command output into the named variable and carries the per-output value to downstream item-processing commands such as `Where-Object`, `ForEach-Object`, `Select-Object`, and `Sort-Object`. The browser-safe pipeline still runs in bounded batches rather than reproducing the full desktop PowerShell streaming engine for every advanced command.
+`-OutVariable` / `-ov` collects success records as they are emitted, so downstream commands can observe the growing capture. Append syntax reuses an existing mutable capture collection.
+
+`-PipelineVariable` / `-pv` holds the command's most recently emitted success record while the pipeline is running and is cleared when the pipeline finishes. It follows the current command output, not an association attached permanently to each object. A collecting command such as `Sort-Object` therefore sees the last upstream value when it later emits sorted output:
+
+```powershell
+3,1,2 | Write-Output -pv current | ForEach-Object { "$_/$current" } # 3/3, 1/1, 2/2
+3,1,2 | Write-Output -pv current | Sort-Object | ForEach-Object { "$_/$current" } # 1/2, 2/2, 3/2
+$null -eq $current # True after completion
+```
+
+Built-in item-processing commands such as `ForEach-Object`, `Where-Object`, and ordinary `Select-Object` forward records as they arrive. `ForEach-Object` runs its `Begin` and `End` blocks once per invocation. Sorting, grouping, measurement, and tail selection collect the input they need before emitting results. `Select-Object -First` limits its output but currently does not stop upstream execution early.
+
+This is a browser-safe pipeline subset. Custom C# commands retain their collected-input invocation contract; see [[Architecture and Direction|Architecture-and-Direction#custom-command-output]]. It does not provide the complete desktop PowerShell command processor or advanced-function lifecycle.
 
 ## Browser-Safe .NET Allowlist
 

@@ -34,6 +34,12 @@ public IReadOnlyCollection<string> SwitchParameters => ["Compact"];
 
 The binder then treats `-Compact` as a switch without consuming the following positional argument, and accepts `-Compact:$false`. The interface supplies an empty default collection, so existing command implementations do not need to add the property unless they expose switches. Implementations receive the resulting values in `PowerShellWasmCommandContext.Parameters`.
 
+## Custom Command Output
+
+`IPowerShellWasmCommand.InvokeAsync` is called once with the collected `PowerShellWasmCommandContext.PipelineInput`. Existing synchronous `ExecutionContext.WriteOutput`, `WriteStream`, and `WriteHost` calls remain supported through a buffered adapter. Custom commands can also await `WriteOutputAsync`, `WriteStreamAsync`, or `WriteHostAsync`, passing the invocation's cancellation token.
+
+Each `WriteOutput` / `WriteOutputAsync` call emits one record. Enumerate a collection explicitly when the command should emit its items. The public custom-command contract remains buffered even when these asynchronous methods are used; the built-in incremental pipeline lifecycle is internal. See [[Runtime Scope|Runtime-Scope#common-parameters]] for capture-variable timing and pipeline limits.
+
 ## Browser Safety Boundary
 
 Full `System.Management.Automation` parity still requires explicitly excluding desktop/server features such as:

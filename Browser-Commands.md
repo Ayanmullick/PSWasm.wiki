@@ -99,7 +99,7 @@ The browser-safe `Write-*` command set includes:
 * `Write-Verbose`
 * `Write-Warning`
 
-`Write-Output` emits pipeline output. `Write-Host` writes visible host output. The other streams render as tagged browser output, such as `[Warning] message`, until a richer DOM stream UI is added.
+`Write-Output` emits success-stream output and enumerates collections one level; use `-NoEnumerate` to emit a collection as one record. `Write-Host` writes visible information-stream output, which is not part of an assignment's success-output capture. The other streams render as tagged browser output, such as `[Warning] message`, until a richer DOM stream UI is added.
 
 The browser loader colors stream output by default:
 
@@ -146,7 +146,7 @@ The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` 
 
 `ForEach-Object` supports script-block filters, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
 
-`Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks.
+`Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks. `-First` limits selected output without stopping upstream execution early; `-Last` waits for the upstream input to finish.
 
 `ConvertTo-Html` follows the PowerShell command shape for object-to-HTML string generation. The browser-safe subset supports pipeline or `-InputObject`, `-Property`, `-Fragment`, `-Title`, `-Head`, `-Body`, `-PreContent`, and `-PostContent`; it generates table output and HTML-encodes object values. See the Microsoft command reference for the full desktop/server command surface: https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html
 
