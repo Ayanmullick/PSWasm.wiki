@@ -146,7 +146,21 @@ The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` 
 
 `ForEach-Object` supports script-block filters, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
 
-`Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks. `-First` limits selected output without stopping upstream execution early; `-Last` waits for the upstream input to finish.
+`Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, `-Wait`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks.
+
+* Positive `-First` stops upstream execution after the requested number of non-null input objects. `-ExpandProperty` counts each input object once, even when its property produces zero or several output records.
+* `-Wait` consumes the entire input while preserving the selection limit. `-First 0` also consumes the input without selecting a head.
+* Positive `-Last` waits for the remaining input. Combining it with `-First` returns the streamed head and remaining tail without duplicating overlapping records.
+* `-Skip` skips from the beginning with positive `-First` or without `-Last`. With `-Last` alone or `-First 0`, it skips from the end.
+
+```powershell
+1..5 | Select-Object -First 2           # 1, 2; stops upstream after the second item
+1..5 | Select-Object -First 2 -Wait     # 1, 2; consumes all five items
+1..5 | Select-Object -First 2 -Last 2   # 1, 2, 4, 5
+1..5 | Select-Object -Last 2 -Skip 1    # 3, 4
+```
+
+Early selection is successful completion, not an error. It skips upstream `End` blocks and completes downstream commands; source `finally` cleanup still runs. See [[Runtime Scope|Runtime-Scope#common-parameters]] for pipeline lifecycle and custom-command limits.
 
 `ConvertTo-Html` follows the PowerShell command shape for object-to-HTML string generation. The browser-safe subset supports pipeline or `-InputObject`, `-Property`, `-Fragment`, `-Title`, `-Head`, `-Body`, `-PreContent`, and `-PostContent`; it generates table output and HTML-encodes object values. See the Microsoft command reference for the full desktop/server command surface: https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html
 

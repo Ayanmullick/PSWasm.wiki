@@ -61,7 +61,7 @@ $Before = $Count++        # Before is 2; Count is 3
 $Count++ | Write-Output   # 4; Count is now 5
 ```
 
-Array addition creates an `object[]`, appending a scalar or each top-level element of another array. String concatenation with an array joins its elements using `$OFS`. Hashtable addition creates a new merged hashtable without modifying the inputs; duplicate keys, including case-only differences, raise an error:
+Array addition creates an `object[]`, appending a scalar or each top-level element of another array. String concatenation with an array joins its elements using `$OFS`. Dictionary addition creates a new merged dictionary without modifying the inputs: an ordered left operand produces an ordered dictionary; a hashtable left operand produces a hashtable. Duplicate keys under the dictionary's comparer raise an error, including case-only differences for dictionary literals:
 
 ```powershell
 $Combined = @{Name='PSWasm'} + @{Mode='browser'}
@@ -257,6 +257,8 @@ requests
 
 Subexpression output is captured from the success stream and joined with `$OFS`, matching the browser-safe runtime's normal output behavior. The newline immediately before the here-string closing delimiter is not part of the string, matching PowerShell's normal here-string shaping.
 
+Expansion proceeds left to right, including `$?` and `${?}`. A backtick before `$` keeps the following variable or `$()` marker literal in double-quoted strings and expandable here-strings; single-quoted strings and here-strings stay literal. For example, ``"literal=`$Name; actual=$Name"`` expands only the second reference.
+
 <!-- pswasm-codepen:02-variables-strings-operators-strings -->
 [Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:02-variables-strings-operators-strings -->
@@ -358,7 +360,31 @@ $Ordered = [ordered]@{ First = 'one'; Second = 'two' }
 
 </details>
 
-Hashtable values and browser-safe typed hashtable literals can be read through key indexing, property-style member access, `Count`, `Keys`, and `Values`.
+Ordinary `@{...}` literals create `System.Collections.Hashtable` values with unspecified enumeration order. `[ordered]@{...}` creates a `System.Collections.Specialized.OrderedDictionary` that preserves insertion order. The `[ordered]` literal prefix cannot cast an existing variable: `[ordered]$Map` is a parse error. The same name remains valid as a type literal or with `-is` and `-as`.
+
+Both dictionary literals compare string keys without regard to case and preserve other key types. An integer key and a string key are distinct; property-style access looks up a string key. Bare constant keys with the same spelling are rejected during parsing, so use a variable or parenthesized expression when deliberately mixing numeric and string keys. Null keys and duplicate keys are rejected; dynamically evaluated keys and values run before runtime duplicate validation.
+
+<details>
+<summary>Ordered positions, typed keys, and enumeration</summary>
+
+```powershell
+$NumberKey = 4
+$Ordered = [ordered]@{Label='first'; $NumberKey='number'; '4'='text'}
+$Ordered[0]                  # first: Int32 indexing selects a position
+$Ordered[-1]                 # text: negative reads count from the end
+$Ordered[[object]4]          # number: an object-cast index selects the numeric key
+$Ordered['4']                # text: a string key
+$Ordered.Insert(1, 'Added', 'middle')
+$Ordered.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }
+```
+
+</details>
+
+Ordered integer writes replace an existing position; negative or out-of-range writes fail. String or explicitly object-typed key writes update an existing key or append a new one. Replacing an ordered string key with different casing keeps its position and updates its stored spelling. Dictionary slices retain missing entries as null slots and keep their array shape, including empty and single-item slices.
+
+Dictionary values remain scalar in pipelines. Use `GetEnumerator()` to emit key/value entries in dictionary order. A retained enumerator supports `MoveNext()`, `Reset()`, and `Key`, `Value`, `Entry`, and `Current`. The safe ordered-dictionary methods are `Contains`, `Add`, `Insert`, `Remove`, `RemoveAt`, and `Clear`; hashtables also support `ContainsKey`, `ContainsValue`, and `Clone`, but do not have positional insertion/removal methods.
+
+`Count`, `Keys`, and `Values` expose dictionary contents unless a string key shadows the member name. `[hashtable]$Ordered` creates an independent shallow copy with the constructor's case-sensitive comparer; casting an existing hashtable to `[hashtable]` preserves its reference. `[pscustomobject]$Ordered` preserves the ordered property sequence. `ConvertTo-Json` preserves ordered string-key entries and rejects dictionaries with non-string keys.
 
 Quoted and computed member names are supported for dictionary-like browser-safe values:
 
@@ -577,6 +603,10 @@ The `try` / `catch` / `finally` support follows the browser-safe subset of Power
 
 `Exception` is a browser-safe data descriptor containing `Message` and `TypeName`, rather than a reflected CLR exception. Earlier PSWasm versions exposed `Exception` as a type-name string; scripts using that value should now use `$_.Exception.TypeName`. The existing `$_.Message` remains available, and `$_.Exception.Message` follows the familiar PowerShell access pattern.
 
+Caught `Write-Error` failures with `-ErrorAction Stop` or `$ErrorActionPreference = 'Stop'` retain one original record in `$Error`, without first emitting an error-stream record. `$_.Exception.Message` contains the original message. Warning and information streams still emit their record before a corresponding `Stop` action terminates execution.
+
+Native rethrow identity is not implemented: bare `throw` currently creates a new `ScriptHalted` error, and `throw $_` creates a new error rather than rethrowing the original record. Use explicit messages when raising a new error; do not rely on native rethrow behavior in this subset.
+
 ```powershell
 try {
     throw 'boom'
@@ -585,6 +615,19 @@ try {
 } finally {
     'cleanup'
 }
+```
+
+### Execution Status
+
+`$?` is read-only status shared across script and pipeline callbacks. It reflects execution success, independently of retained `$Error` history. A standalone `$?` expression observes the preceding value before completing successfully; assigning that value to another variable also succeeds. Command captures preserve their command status. `$()` and `@()` containing statements follow the last executed inner statement; the empty forms `$()` and `@()` succeed.
+
+`&&` and `||` test execution status rather than output truthiness. A successful recovery branch makes the chain successful. A direct error in a pipeline fails that pipeline; nonterminating errors inside an ordinary function or `ForEach-Object` callback do not by themselves fail the outer invocation. Terminating errors still propagate to an enclosing `catch`.
+
+```powershell
+Write-Error 'failed' -ErrorAction SilentlyContinue
+"before=$?; inside=$($?); after=$?" # before=False; inside=False; after=True
+Write-Error 'retry' -ErrorAction SilentlyContinue || 'recovered'
+"chain=$?"                        # chain=True; earlier errors remain in $Error
 ```
 
 <!-- pswasm-codepen:08-streams-error-handling-errors -->

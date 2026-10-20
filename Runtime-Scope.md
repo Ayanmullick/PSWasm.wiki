@@ -13,7 +13,7 @@ The first runtime supports:
 * variable assignment plus browser-safe automatic and preference variable subsets
 * parallel variable assignment such as `$Name,$Env,$Location = 'AzReport','Dev','NorthCentralUS'`
 * arrays with comma literals, `@(...)`, ranges, indexing, negative indexes, and `Count` / `Length`
-* hashtable literals with literal and computed keys, key indexing, and `Count` / `Keys` / `Values`
+* hashtable and ordered-dictionary literals with typed literal/computed keys, key and ordered-position indexing, and `Count` / `Keys` / `Values`
 * splatting with hashtables, arrays, `$PSBoundParameters`, and `$args`
 * expandable strings such as `"Hello $Name"`, `"Hello ${Name}"`, and `"Bearer $($Token.Token)"`, plus common PowerShell backtick escapes such as `` `n``
 * parenthesized command and pipeline expressions such as `(Write-Output 'x')` and `('x' | Write-Output)`, including member access on their results
@@ -51,6 +51,8 @@ The browser-safe automatic variable subset includes:
 * virtual browser locations: `$PWD`, `$HOME`, `$PSHOME`, `$PSCommandPath`, `$PSScriptRoot`
 * browser-safe platform/runtime flags: `$IsCoreCLR`, `$IsLinux`, `$IsMacOS`, `$IsWindows`, `$EnabledExperimentalFeatures`, `$NestedPromptLevel`, `$PSDebugContext`
 
+`$?` is read-only execution status, separate from `$Error` history. Pipeline chains use it for `&&` / `||`; successful recovery can restore `True` while errors remain retained. String expansion supports `$?` / `${?}` and preserves escaped dollar markers. See [[Execution Status|Language-Support#execution-status]] for captures and callback boundaries.
+
 PSWasm intentionally does not add automatic variables that imply desktop host state, profiles, native process execution, remoting, eventing, jobs, or real providers, such as `$PID`, `$PROFILE`, `$LASTEXITCODE`, `$PSEventArgs`, `$Sender`, and `$PSSenderInfo`.
 
 ## Preference Variables
@@ -62,6 +64,8 @@ The browser-safe preference variable subset includes:
 * initialized session preferences: `$ConfirmPreference`, `$ErrorView`, `$FormatEnumerationLimit`, `$OutputEncoding`, `$PSDefaultParameterValues`, `$WhatIfPreference`
 
 The stream preferences support `Continue`, `SilentlyContinue`, `Ignore`, and `Stop` for PSWasm `Write-*` commands. Interactive/debugger/workflow values such as `Inquire`, `Break`, and `Suspend` stop with a browser runtime error instead of prompting.
+
+Caught error-stream `Stop` actions retain one original error without emitting it first. `SilentlyContinue` retains errors without displaying them; `Ignore` omits them from `$Error`. Both still fail the command's status. See [[Error Handling|Language-Support#error-handling]] for caught errors and the current rethrow-identity limitation.
 
 Preferences tied to host history, logging, email, modules, native commands, remoting, styles, or transcripts are intentionally not included yet, such as `$MaximumHistoryCount`, `$PSModuleAutoLoadingPreference`, `$PSNativeCommandArgumentPassing`, `$PSSessionOption`, `$PSStyle`, and `$Transcript`.
 
@@ -85,7 +89,11 @@ The browser-safe common parameter subset includes:
 $null -eq $current # True after completion
 ```
 
-Built-in item-processing commands such as `ForEach-Object`, `Where-Object`, and ordinary `Select-Object` forward records as they arrive. `ForEach-Object` runs its `Begin` and `End` blocks once per invocation. Sorting, grouping, measurement, and tail selection collect the input they need before emitting results. `Select-Object -First` limits its output but currently does not stop upstream execution early.
+Built-in item-processing commands such as `ForEach-Object`, `Where-Object`, and ordinary `Select-Object` forward records as they arrive. `ForEach-Object` runs its `Begin` block once and its `End` block on normal completion. Sorting, grouping, measurement, and tail selection collect the input they need before emitting results.
+
+`Select-Object -First N` with positive `N` stops upstream execution once it has selected that many non-null input objects, unless `-Wait` or a positive `-Last` requires the remaining input. `-First 0` consumes the source without selecting a head. Early selection completes successfully: it skips upstream `End` blocks, enters source `finally` cleanup, and lets downstream commands finish. Emitting another success record from that cleanup retriggers the stop and skips its remaining statements. User `catch` blocks do not intercept this internal stop. A nested pipeline consumes only its own stop, so the surrounding script can continue.
+
+Combining `-First` and `-Last` returns the head and remaining tail without duplicating their overlap. `-Skip` skips from the beginning when `-First` is positive; with `-Last` alone or `-First 0`, it skips from the end. See [[Browser Commands|Browser-Commands#object-pipeline-commands]] for examples.
 
 This is a browser-safe pipeline subset. Custom C# commands retain their collected-input invocation contract; see [[Architecture and Direction|Architecture-and-Direction#custom-command-output]]. It does not provide the complete desktop PowerShell command processor or advanced-function lifecycle.
 
@@ -99,6 +107,7 @@ The browser-safe .NET type/member subset includes:
 * `[DateTime]`, `[DateTimeOffset]`, and `[TimeSpan]` parse/static property helpers plus common instance properties and formatting/addition methods
 * `[TimeZoneInfo]::Utc`, `[TimeZoneInfo]::Local`, `FindSystemTimeZoneById(...)`, and browser-safe conversion helpers
 * `[System.Collections.ArrayList]` and `[System.Collections.Generic.List[T]]` for `T` values of `string`, `object`, `int`, `long`, `double`, `decimal`, `bool`, `byte`, and `datetime`
+* `[System.Collections.Hashtable]` and `[System.Collections.Specialized.OrderedDictionary]` with zero-argument/capacity constructors, allowlisted dictionary mutations, and explicit key/value enumeration; see [[Hashtables|Language-Support#hashtables]] for literal comparers and indexing
 * `New-Object` construction for the same allowlisted collection/date/time types
 * `[Convert]::FromBase64String(...)` and `[Convert]::ToBase64String(...)`
 * `[Text.Encoding]::UTF8.GetBytes(...)` and `[System.Text.Encoding]::UTF8.GetBytes(...)`
@@ -106,7 +115,7 @@ The browser-safe .NET type/member subset includes:
 * `[Uri]::EscapeDataString(...)`, `[Uri]::UnescapeDataString(...)`, and the `[System.Uri]` equivalents
 * string instance methods `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, `.Trim()`, and `.Substring(...)`
 
-This is an allowlist, not arbitrary reflection. PSWasm does not expose unrestricted .NET type lookup, constructor binding, instance creation with `New-Object`, parser APIs such as `[System.Management.Automation.Language.Parser]::ParseInput(...)`, or desktop/server APIs.
+Dictionary and primitive `GetType()` results expose a limited `Name` / `FullName` description. This does not grant reflection access. PSWasm does not expose unrestricted .NET type lookup, constructor binding, instance creation with `New-Object`, parser APIs such as `[System.Management.Automation.Language.Parser]::ParseInput(...)`, or desktop/server APIs.
 
 Parser APIs remain intentionally outside this allowlist. They return the full PowerShell engine AST/token/error model and require `[ref]` output parameters in common usage. PSWasm has its own browser-safe parser/runtime profile, so exposing the desktop `System.Management.Automation.Language.Parser` surface would be misleading until there is a deliberate compatibility layer.
 
