@@ -23,8 +23,9 @@ The first runtime supports:
 * `foreach`, `while`, and `for` loops with browser-safe iteration guards
 * `switch` with exact, wildcard, regex, default, `break`, and `continue` behavior
 * browser-safe script functions with positional arguments, simple named parameters, `$args`, and `$input`
-* `return`, `break`, and `continue`
-* `try` / `catch` / `finally` and `throw`
+* `&` invocation of script blocks and registered command/function names, plus `.` invocation of script blocks/functions in the current scope
+* `return` with expressions, commands, and pipelines, plus `break` and `continue`
+* `try` / `catch` / `finally` and `throw`, including original-error rethrows
 * simple member access such as `$_.Name` against hashtable-like objects
 * allowlisted type literals, static member access, and method invocation for browser-safe .NET cryptography/text helpers
 * `byte[]` values preserved across assignment, method calls, indexing, and `Count` / `Length`
@@ -53,6 +54,8 @@ The browser-safe automatic variable subset includes:
 
 `$?` is read-only execution status, separate from `$Error` history. Pipeline chains use it for `&&` / `||`; successful recovery can restore `True` while errors remain retained. String expansion supports `$?` / `${?}` and preserves escaped dollar markers. See [[Execution Status|Language-Support#execution-status]] for captures and callback boundaries.
 
+`$input` is a consumable enumerator; use `$Items = @($input)` once when input must be reused. Dot invocation retains ordinary variables, bound parameters, and function definitions while restoring invocation automatic variables on exit. Return handling preserves the distinction between interrupted scalar and array captures, rejects returns leaving `finally`, and keeps parameter-default returns local to default evaluation. See [[Control Flow and Functions|Language-Support#control-flow-and-functions]] for examples and invocation limits.
+
 PSWasm intentionally does not add automatic variables that imply desktop host state, profiles, native process execution, remoting, eventing, jobs, or real providers, such as `$PID`, `$PROFILE`, `$LASTEXITCODE`, `$PSEventArgs`, `$Sender`, and `$PSSenderInfo`.
 
 ## Preference Variables
@@ -65,7 +68,7 @@ The browser-safe preference variable subset includes:
 
 The stream preferences support `Continue`, `SilentlyContinue`, `Ignore`, and `Stop` for PSWasm `Write-*` commands. Interactive/debugger/workflow values such as `Inquire`, `Break`, and `Suspend` stop with a browser runtime error instead of prompting.
 
-Caught error-stream `Stop` actions retain one original error without emitting it first. `SilentlyContinue` retains errors without displaying them; `Ignore` omits them from `$Error`. Both still fail the command's status. See [[Error Handling|Language-Support#error-handling]] for caught errors and the current rethrow-identity limitation.
+Caught error-stream `Stop` actions retain one original error without emitting it first. `SilentlyContinue` retains errors without displaying them; `Ignore` omits them from `$Error`. Both still fail the command's status. See [[Error Handling|Language-Support#error-handling]] for terminating errors, rethrows, and browser-safe error descriptors.
 
 Preferences tied to host history, logging, email, modules, native commands, remoting, styles, or transcripts are intentionally not included yet, such as `$MaximumHistoryCount`, `$PSModuleAutoLoadingPreference`, `$PSNativeCommandArgumentPassing`, `$PSSessionOption`, `$PSStyle`, and `$Transcript`.
 

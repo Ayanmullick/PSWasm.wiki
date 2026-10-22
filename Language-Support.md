@@ -564,7 +564,7 @@ Built-in switches also preserve positional arguments and honor explicit false va
 
 The browser-safe call operator `&` invokes a script block or the name of a registered browser command or script function. Script blocks and functions share named, alias, unambiguous prefix, switch, and splat binding. They expose supplied parameters through `$PSBoundParameters`, remaining arguments through `$args`, and piped values through `$input`.
 
-Script-block and function calls use a child scope: local variable assignments and function definitions are restored on return or error. Output and other streams flow back to the caller. `&` is language syntax, so it is not listed by `Get-Command`.
+Ordinary function calls and `&` use a child scope: local variable assignments and function definitions are restored on return or error. Output and other streams flow back to the caller. The dot invocation operator `.` runs a script block or script function in the current scope instead. Both operators are language syntax, so they are not listed by `Get-Command`.
 
 <details>
 <summary>Call a script block or command by name</summary>
@@ -584,7 +584,64 @@ $CommandName = 'Show-Binding'     # The function defined above
 
 </details>
 
-A string target is a command name; `& 'Write-Output text'` does not parse or evaluate that string as script text. The operator does not run files, native executables, or unregistered host commands.
+A string target is a command name; `& 'Write-Output text'` does not parse or evaluate that string as script text. Neither operator runs files, native executables, or unregistered host commands.
+
+<details>
+<summary>Dot invocation and reusable pipeline input</summary>
+
+Dot invocation retains ordinary assignments, bound parameter variables, and functions defined in the caller's scope. Invocation variables (`$args`, `$input`, `$PSBoundParameters`, `$_`, and `$PSItem`) are restored when the call exits, including through `return` or an error.
+
+```powershell
+. { param($Name) function Get-Name { $Name }; return } -Name 'browser'
+Get-Name # browser: the parameter and function remain available
+```
+
+`$input` is a consumable enumerator. Iteration, string expansion, a `[string]` cast, or `-join` consumes its remaining items. Capture it once as an array when it needs to be reused:
+
+```powershell
+function Show-Input {
+    $Items = @($input)
+    $Items -join ','
+    $Items.Count
+}
+1,2 | Show-Input # 1,2 followed by 2
+```
+
+The enumerator also supports `MoveNext()`, `Current`, and `Reset()`. Joining an enumerator uses `$OFS` (a space by default); joining the captured array uses the requested separator.
+
+</details>
+
+<details>
+<summary>Return output, captures, and cleanup</summary>
+
+`return` emits its operand's success output and exits the current script, function, or invoked script block; earlier output remains. A direct command or pipeline streams its output, while parentheses capture the operand before returning it. A return inside a pipeline callback exits that callback invocation.
+
+```powershell
+function Get-Values {
+    'before'
+    return Write-Output 1,2 | ForEach-Object { $_ * 10 }
+    'unreachable'
+}
+Get-Values # before, 10, 20
+```
+
+`$()` and `@()` do not create a function boundary. When `return` interrupts a scalar `$()` capture, its pending output is forwarded; an interrupted `@()` array capture discards its pending output. For example:
+
+```powershell
+function Scalar-Capture { $Ignored = $(1; return 2); 'unreachable' }
+function Array-Capture { $Ignored = @(1; return 2); 'unreachable' }
+Scalar-Capture # 1, 2
+Array-Capture  # No output
+```
+
+`finally` runs during a return, but a `return` that would leave the `finally` block is rejected during parsing. A separately defined function or script block has its own return boundary. Parameter-default evaluation also has a local return boundary: output from its `$()` capture supplies the default, and the function body still runs.
+
+```powershell
+function Get-Default { param($Value = $(1; return 2)); $Value; 'body' }
+Get-Default # 1, 2, body
+```
+
+</details>
 
 <!-- pswasm-codepen:05-functions-control-flow -->
 <details>
@@ -605,13 +662,17 @@ The `try` / `catch` / `finally` support follows the browser-safe subset of Power
 
 Caught `Write-Error` failures with `-ErrorAction Stop` or `$ErrorActionPreference = 'Stop'` retain one original record in `$Error`, without first emitting an error-stream record. `$_.Exception.Message` contains the original message. Warning and information streams still emit their record before a corresponding `Stop` action terminates execution.
 
-Native rethrow identity is not implemented: bare `throw` currently creates a new `ScriptHalted` error, and `throw $_` creates a new error rather than rethrowing the original record. Use explicit messages when raising a new error; do not rely on native rethrow behavior in this subset.
+Bare `throw` rethrows the currently handled error when written inside a `catch`, including functions and script blocks defined there. A function defined outside `catch` does not become a rethrow merely because it is called from one. Nested catches restore the previous error when they exit; a bare throw outside catch, or without an active error, raises `ScriptHalted`.
+
+`throw $_` and saved runtime error records preserve the original error; `throw $_.Exception` also preserves its exception identity, with the error ID chosen for throwing that exception. Catch records are separate wrappers sharing the exception descriptor. `$Error` avoids duplicating the most recent exception, but rethrowing an older error after another error adds it back at the front. Ordinary lookalike hashtables remain values, not error records.
+
+The operand of `throw` can be an expression or pipeline, such as `throw (1 + 2)` or `throw Write-Output 'failed'`. Strings supply the message, arrays join their elements using `$OFS`, and null or no output produces `ScriptHalted`; an empty string or empty array produces an empty message. An error while evaluating the operand takes precedence and discards its partial success output.
 
 ```powershell
 try {
-    throw 'boom'
+    try { throw 'boom' } catch { throw }
 } catch {
-    $_.Exception.Message
+    $_.Exception.Message # boom: the original error survives the rethrow
 } finally {
     'cleanup'
 }
