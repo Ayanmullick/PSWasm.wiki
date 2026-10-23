@@ -144,7 +144,9 @@ The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` 
 
 `Where-Object` supports script-block filters and the common property comparison shape, such as `Where-Object Status -eq Running`, `Where-Object Name -like 'web*'`, and truthy property filters such as `Where-Object Enabled`.
 
-`ForEach-Object` supports script-block filters, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
+`ForEach-Object` supports script-block transformations, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
+
+In `ForEach-Object` process blocks and `Where-Object` filters, `$_` / `$PSItem` supplies the current item and `$input` is a reusable one-item array. A declared callback parameter does not implicitly receive pipeline input. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for defaults, calculated expressions, and intrinsic collection methods.
 
 `Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, `-Wait`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks.
 
@@ -161,6 +163,14 @@ The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` 
 ```
 
 Early selection is successful completion, not an error. It skips upstream `End` blocks and completes downstream commands; source `finally` cleanup still runs. See [[Runtime Scope|Runtime-Scope#common-parameters]] for pipeline lifecycle and custom-command limits.
+
+`Measure-Object` supports numeric `-Sum`, `-Average`, `-Minimum`, and `-Maximum`, with one property name or one script-block `-Property` expression. A script property is evaluated once per non-null input object in a child scope, using `$_` for that object. This remains a numeric subset: multiple-property measurement, text statistics, and full native nonnumeric conversion/error behavior are not implemented.
+
+```powershell
+1,2 | Measure-Object -Property { $_ * 2 } -Sum -Average |
+    ForEach-Object { "count=$($_.Count);sum=$($_.Sum);average=$($_.Average)" }
+# count=2;sum=6;average=3
+```
 
 `ConvertTo-Html` follows the PowerShell command shape for object-to-HTML string generation. The browser-safe subset supports pipeline or `-InputObject`, `-Property`, `-Fragment`, `-Title`, `-Head`, `-Body`, `-PreContent`, and `-PostContent`; it generates table output and HTML-encodes object values. See the Microsoft command reference for the full desktop/server command surface: https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html
 

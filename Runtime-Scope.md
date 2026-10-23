@@ -10,7 +10,7 @@ The first runtime supports:
 * tokenization into a browser-safe PowerShell token stream
 * parsing into a small AST profile
 * AST-based expression and command execution
-* variable assignment plus browser-safe automatic and preference variable subsets
+* variable assignment with persistent allowlisted type constraints, plus browser-safe automatic and preference variable subsets; see [[Typed Variables|Language-Support#typed-variables]]
 * parallel variable assignment such as `$Name,$Env,$Location = 'AzReport','Dev','NorthCentralUS'`
 * arrays with comma literals, `@(...)`, ranges, indexing, negative indexes, and `Count` / `Length`
 * hashtable and ordered-dictionary literals with typed literal/computed keys, key and ordered-position indexing, and `Count` / `Keys` / `Values`
@@ -54,7 +54,9 @@ The browser-safe automatic variable subset includes:
 
 `$?` is read-only execution status, separate from `$Error` history. Pipeline chains use it for `&&` / `||`; successful recovery can restore `True` while errors remain retained. String expansion supports `$?` / `${?}` and preserves escaped dollar markers. See [[Execution Status|Language-Support#execution-status]] for captures and callback boundaries.
 
-`$input` is a consumable enumerator; use `$Items = @($input)` once when input must be reused. Dot invocation retains ordinary variables, bound parameters, and function definitions while restoring invocation automatic variables on exit. Return handling preserves the distinction between interrupted scalar and array captures, rejects returns leaving `finally`, and keeps parameter-default returns local to default evaluation. See [[Control Flow and Functions|Language-Support#control-flow-and-functions]] for examples and invocation limits.
+In ordinary functions and script blocks invoked with `&` or `.`, `$input` is a consumable enumerator; use `$Items = @($input)` once when input must be reused. `ForEach-Object` process callbacks and `Where-Object` filters instead receive a reusable one-item `$input` array, with the item also available as `$_` / `$PSItem`. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for parameter and scope differences.
+
+Dot invocation retains ordinary variables, bound parameters, and function definitions while restoring invocation automatic variables on exit. Return handling preserves the distinction between interrupted scalar and array captures, rejects returns leaving `finally`, and keeps parameter-default returns local to default evaluation. See [[Control Flow and Functions|Language-Support#control-flow-and-functions]] for examples and invocation limits.
 
 PSWasm intentionally does not add automatic variables that imply desktop host state, profiles, native process execution, remoting, eventing, jobs, or real providers, such as `$PID`, `$PROFILE`, `$LASTEXITCODE`, `$PSEventArgs`, `$Sender`, and `$PSSenderInfo`.
 

@@ -25,12 +25,14 @@ Named flavor intent:
 
 | Flavor | DOM | Web HTTP | Crypto/Text Helpers | Azure Auth | Raw Size | Expected Transfer Size | Use When |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
-| `core` | off | off | off | off | 4.07 MiB | 1.28 MiB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
-| `web` | on | on | off | off | 4.46 MiB | 1.42 MiB | The page needs DOM interaction, browser storage binding, and browser HTTP commands. |
-| `AzAuth` | on | on | on | on | 4.50 MiB | 1.44 MiB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, user-delegated Entra tokens, and authenticated Azure REST calls. |
-| `full` | on | on | on | on | 4.50 MiB | 1.44 MiB | Same current full browser host behavior. |
+| `core` | off | off | off | off | 4.09 MiB | 1.29 MiB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
+| `web` | on | on | off | off | 4.48 MiB | 1.43 MiB | The page needs DOM interaction, browser storage binding, and browser HTTP commands. |
+| `AzAuth` | on | on | on | on | 4.52 MiB | 1.45 MiB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, user-delegated Entra tokens, and authenticated Azure REST calls. |
+| `full` | on | on | on | on | 4.52 MiB | 1.45 MiB | Same current full browser host behavior. |
 
-Sizes are local Release-build smoke baselines measured on **2026-10-20** with `tests/BrowserFlavorSmoke`, expressed in MiB (1 MiB = 1,048,576 bytes). Expected transfer size uses each file's Brotli (`.br`) size when available, otherwise gzip (`.gz`), otherwise its uncompressed size; it is an estimate, not observed browser traffic. Treat these sizes as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
+Sizes are CI Release-build measurements from the **2026-10-23** [Deploy Pages build](https://github.com/Ayanmullick/PSWasm/actions/runs/40004976938/job/120590462941#step:9:1), step **Publish hosted browser flavors**, for commit `912f96a` with .NET SDK `10.0.402`. Values are expressed in MiB (1 MiB = 1,048,576 bytes).
+
+Expected transfer size uses each file's Brotli (`.br`) size when available, otherwise gzip (`.gz`), otherwise its uncompressed size; it is an estimate, not observed browser traffic. Treat these sizes as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 
 Use `web` for ordinary static web app UI and HTTP calls.
 Use `AzAuth` for Azure user-authenticated browser apps. `AzAuth` includes the browser-safe crypto/text helper bridge and `Invoke-AzRestMethod` / `Invoke-AzRest`.

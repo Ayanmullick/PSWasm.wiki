@@ -200,8 +200,6 @@ The browser-safe cast subset accepts common primitive type literals and primitiv
 
 Supported scalar cast names include `string`, `bool`, `switch`, `int`, `long`, `double`, `decimal`, `byte`, `object`, and `void`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`.
 
-Persistent typed-variable constraints such as `[int]$Count = 1` are not implemented; cast assigned values explicitly when conversion is needed.
-
 The browser-safe .NET allowlist also supports date/time and collection casts such as:
 
 ```powershell
@@ -212,6 +210,45 @@ The browser-safe .NET allowlist also supports date/time and collection casts suc
 ```
 
 Casts and type operators are intentionally allowlisted. Arbitrary .NET construction, reflection, and desktop `System.Management.Automation.Language.Parser` APIs are outside the browser-safe scope.
+
+## Typed Variables
+
+An assignment such as `[int]$Count = 1` retains a type constraint for later writes. A bare `[int]$Count` expression only casts the current value; `$Count = [int]'1'` only casts the assigned value. Neither expression installs a persistent constraint.
+
+<details>
+<summary>Conversion, arrays, variable lifetime, and assignment results</summary>
+
+```powershell
+[int]$Count = '1'
+$Count = '2'                        # stored as Int32
+[int[]]$Ids = 1,2
+$Ids += '3'                         # Int32[] containing 1, 2, 3
+[int]$First,[string]$Label = '4',5   # typed parallel assignment
+try { $Count = 'invalid' } catch { 'conversion rejected' }
+$Count                              # still 2
+```
+
+Ordinary reassignment, compound assignment, and `Set-Variable` apply the existing constraint. A successful typed redeclaration replaces it. Failed conversion or overflow preserves the previous value and constraint, including when replacing a typed array. Right-hand-side effects still occur, and earlier successful targets in a parallel assignment remain changed if a later target fails.
+
+`Clear-Variable` retains the constraint and converts null to the type's default where permitted: `int` becomes zero, `string` becomes empty, and an array becomes null. `Remove-Variable` removes the variable and its constraint. Subsequent untyped assignment can then hold another type.
+
+Functions and `&` use child scopes; their local declarations do not constrain caller variables. An ordinary child-scope assignment can shadow a caller's typed variable without inheriting its constraint. Dot invocation and pipeline callbacks use their existing scope. Typed parameters retain supported type and literal `ValidateSet` checks during invocation; callback parameter binding has its own restoration rules described under [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]]. A cast on a member or index assignment converts that write without installing a persistent property constraint.
+
+Assignment-expression output follows PowerShell's distinction between dynamic variables and statically typed function/scriptblock locals:
+
+```powershell
+[int]$Count = 1
+($Count = '2') -is [string]            # True: expression returns the original RHS; stored value is Int32
+& { [int]$Count = 1; ($Count = '2') -is [int] } # True: a statically typed local returns the converted value
+```
+
+The initial typed assignment returns its converted value. Grouped parallel assignment returns the original values distributed to its targets. Static local typing depends on the function's declarations and control flow; conflicting types or dynamic variable operations can require dynamic handling.
+
+Scalar Boolean constraints on dynamic variables and parameter binding reject strings, null, and arrays; numeric values can bind to `bool`. Explicit `[bool]` casts and statically typed local assignments use PowerShell truthiness instead. Use explicit conversion when that distinction matters.
+
+This support uses the existing browser-safe type allowlist; it does not enable arbitrary .NET types or `[void]` variables. Exact native optimizer errors for cast-parenthesized variable targets and typed automatic/reserved variable slots remain fidelity gaps.
+
+</details>
 
 ## Regular Expressions
 
@@ -596,7 +633,7 @@ Dot invocation retains ordinary assignments, bound parameter variables, and func
 Get-Name # browser: the parameter and function remain available
 ```
 
-`$input` is a consumable enumerator. Iteration, string expansion, a `[string]` cast, or `-join` consumes its remaining items. Capture it once as an array when it needs to be reused:
+In an ordinary function or a script block invoked with `&` or `.`, `$input` is a consumable enumerator. Iteration, string expansion, a `[string]` cast, or `-join` consumes its remaining items. Capture it once as an array when it needs to be reused:
 
 ```powershell
 function Show-Input {
@@ -694,6 +731,58 @@ Write-Error 'retry' -ErrorAction SilentlyContinue || 'recovered'
 <!-- pswasm-codepen:08-streams-error-handling-errors -->
 [Open the playground and select lesson 8](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:08-streams-error-handling-errors -->
+
+## Pipeline Callback Scope
+
+Use `$_` or its alias `$PSItem` for the current callback item. `param($Item)` does not bind that item implicitly; a default such as `param($Item = $_)` can bind it explicitly.
+
+<details>
+<summary>Callback parameters, input, and variable scope</summary>
+
+The callback's invocation context determines its input and scope:
+
+| Callback | `$input` | Ordinary variable assignments |
+| --- | --- | --- |
+| `ForEach-Object` process block or `Where-Object` filter | Reusable array containing the one current item, including a null or array-valued item. | Use the caller's current scope; assignments remain after the callback. |
+| `ForEach-Object` begin/end block | Empty array. | Share the caller's scope with the process block. |
+| Calculated script expressions in `Select-Object`, `Sort-Object`, `Group-Object`, or `Measure-Object` | Inherit the caller's `$input`; the current item is available through `$_`. | Use a child scope for each evaluation; ordinary assignments do not replace caller variables. |
+| Intrinsic `.ForEach({ ... })` or `.Where({ ... })` | Inherit the caller's `$input`. | Use the caller's current scope. |
+
+An inherited `$input` enumerator can still be consumed, so use `$_` to read the current item. Invocation automatic variables are restored after a callback, including on `return` or error; restoring an enumerator reference does not rewind it. `return` ends only the current callback invocation.
+
+```powershell
+1,2 | ForEach-Object {
+    param($Item = 'default')
+    "$Item/$_/$PSItem/$($input -join ',')/$($input -join ',')"
+}
+# default/1/1/1/1, then default/2/2/2/2
+
+1,2 | Where-Object { param($Minimum = 2) $_ -ge $Minimum } # 2
+```
+
+Defaults are evaluated in declaration order on each callback invocation. They can read the current `$_`, earlier bound parameters, and caller values that have not yet been rebound. Omitted typed parameters receive their type's default value, subject to validation.
+
+```powershell
+1,2 | ForEach-Object { param($a = $_, $b = $a + 1) "$a/$b" } # 1/2, 2/3
+(1,2).ForEach({ param($Scale) $_ * $Scale }, 10)                # 10, 20
+```
+
+Additional `.ForEach()` arguments bind callback parameters positionally; remaining arguments are available in `$args`. Without explicit arguments, pipeline callbacks do not receive the item in `$args`. Parameter defaults are excluded from `$PSBoundParameters`.
+
+For callbacks running in the caller's scope, an already existing parameter variable in that same scope retains its final value. A newly introduced parameter is temporary, and a variable inherited from an outer scope is not overwritten merely by parameter binding. Ordinary assignments outside the parameter list remain in the current scope.
+
+```powershell
+$Total = 0
+1,2 | ForEach-Object { $Total += $_ }
+$Total # 3
+
+$Total = 0
+1,2 | Select-Object @{Name='Value';Expression={ $Total += $_; $Total }} |
+    ForEach-Object { $_.Value } # 1, 2: each expression has its own child scope
+$Total # 0
+```
+
+</details>
 
 ## Data and Pipeline Examples
 
