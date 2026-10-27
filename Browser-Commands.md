@@ -19,6 +19,8 @@ The browser-safe variable command set includes:
 
 The aliases `clv`, `gv`, `rv`, and `sv` are also registered. These commands operate only on the current PSWasm runtime's in-memory session variables.
 
+All four commands support `-Scope Local`, `Script`, `Global`, `Private`, or a numeric depth (`0` for current, `1` for parent). For example, `Set-Variable -Name Count -Value 2 -Scope 1` updates the caller's variable. Use separate `-Name` and `-Scope` arguments; see [[Variable Scope|Language-Support#variable-scope]] for private visibility, inherited values, and literal names containing colons.
+
 ## DOM Session Commands
 
 The browser-safe DOM command set includes:

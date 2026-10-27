@@ -11,9 +11,10 @@ The first runtime supports:
 * parsing into a small AST profile
 * AST-based expression and command execution
 * variable assignment with persistent allowlisted type constraints, plus browser-safe automatic and preference variable subsets; see [[Typed Variables|Language-Support#typed-variables]]
+* explicit `local:`, `script:`, `global:`, and `private:` variable qualifiers, with named and numeric variable-command scopes; see [[Variable Scope|Language-Support#variable-scope]]
 * parallel variable assignment such as `$Name,$Env,$Location = 'AzReport','Dev','NorthCentralUS'`
-* arrays with comma literals, `@(...)`, ranges, indexing, negative indexes, and `Count` / `Length`
-* hashtable and ordered-dictionary literals with typed literal/computed keys, key and ordered-position indexing, and `Count` / `Keys` / `Values`
+* arrays with comma literals, `@(...)`, ranges, negative indexes, shape-preserving slices, and `Count` / `Length`; string indexing returns characters, as described under [[Indexing and Slices|Language-Support#indexing-and-slices]]
+* hashtable and ordered-dictionary literals with typed literal/computed keys, command/pipeline/statement values, key and ordered-position indexing, and `Count` / `Keys` / `Values`
 * splatting with hashtables, arrays, `$PSBoundParameters`, and `$args`
 * expandable strings such as `"Hello $Name"`, `"Hello ${Name}"`, and `"Bearer $($Token.Token)"`, plus common PowerShell backtick escapes such as `` `n``
 * parenthesized command and pipeline expressions such as `(Write-Output 'x')` and `('x' | Write-Output)`, including member access on their results
@@ -26,7 +27,7 @@ The first runtime supports:
 * `&` invocation of script blocks and registered command/function names, plus `.` invocation of script blocks/functions in the current scope
 * `return` with expressions, commands, and pipelines, plus `break` and `continue`
 * `try` / `catch` / `finally` and `throw`, including original-error rethrows
-* simple member access such as `$_.Name` against hashtable-like objects
+* named and computed member access such as `$_.Name` or `$Object.$Property` against dictionaries and custom objects
 * allowlisted type literals, static member access, and method invocation for browser-safe .NET cryptography/text helpers
 * `byte[]` values preserved across assignment, method calls, indexing, and `Count` / `Length`
 * `$env:Name` lookup through a browser-provided environment map

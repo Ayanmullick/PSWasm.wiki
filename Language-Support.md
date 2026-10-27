@@ -7,7 +7,7 @@ PSWasm supports a useful browser-safe subset of PowerShell language syntax. The 
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, compound assignment, prefix/postfix mutation, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `++$var`, `$var--`, `$condition ? 'yes' : 'no'`, `$item?.Name`, `??`, `??=`
+* grouped assignment, compound assignment, prefix/postfix mutation, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `++$var`, `$var--`, `$condition ? 'yes' : 'no'`, `${item}?.Name`, `??`, `??=`
 * logical and bitwise: `!`, `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
@@ -107,10 +107,12 @@ $Cache ??= 'created-once'
 Null-conditional member access returns `$null` when the target is `$null`, and otherwise follows the same browser-safe member access behavior as `.`:
 
 ```powershell
-$Name = $MaybeObject?.Name ?? 'missing'
-$Trimmed = $MaybeText?.Trim() ?? ''
-($Rows?.Name) -join ','
+$Name = ${MaybeObject}?.Name ?? 'missing'
+$Trimmed = ${MaybeText}?.Trim() ?? ''
+(${Rows}?.Name) -join ','
 ```
+
+Use braces around a variable before `?.`: PowerShell permits `?` inside an ordinary variable name, so `$item?.Name` reads the `Name` member of a variable named `item?`.
 
 </details>
 
@@ -183,6 +185,33 @@ if (@($false,$false)) { 'true' } else { 'false' }
 [Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:03-collections-hashtables -->
 
+## Indexing and Slices
+
+Arrays, strings, and supported lists accept scalar positions and collection slices. Negative positions count from the end; a slice remains an `object[]` even when it selects zero or one item.
+
+<details>
+<summary>Slice shape, missing positions, and character values</summary>
+
+```powershell
+$Values = 10,20,30
+$Values[-1]                    # 30
+$Values[2,0] -join ','          # 30,10
+$Values[@(1)].GetType().Name    # Object[]: one-item slice
+$Values[@()].Count             # 0: empty slice
+$Values[99,0].Count             # 1: missing array position omitted
+$Initial = 'PSWasm'[0]
+$Initial.GetType().Name         # Char
+[int]$Initial                  # 80: character code
+```
+
+An out-of-range scalar position returns null. Array slices omit missing positions while retaining actual null elements. For strings, lists, and ordered-dictionary positions, a direct comma slice can retain no-output slots in its array shape; those slots emit nothing to the pipeline. Passing an array of indexes, such as `$Text[@(0,99)]`, filters those slots. Missing dictionary keys instead yield actual null entries, which remain in either slice form.
+
+A null receiver or a single null index raises an error. Null inside a positional slice converts to index zero. Numeric conversion follows PowerShell rules; impossible index types still raise errors. Strings return `char` values, and string slices return arrays of characters rather than concatenated text.
+
+Values without a positional indexer accept only a scalar `0` or `-1`, returning the original value; other indexes produce no output. This includes custom objects, dictionary key collections, and retained enumerators. Use `@($Map.Keys)[0]` to index enumerated keys, and use `$Object.Name` or `$Object.$Property` for custom-object properties. `$Object['Name']` does not read a named property.
+
+</details>
+
 ## Primitive Casts
 
 The browser-safe cast subset accepts common primitive type literals and primitive arrays:
@@ -191,6 +220,7 @@ The browser-safe cast subset accepts common primitive type literals and primitiv
 [int]'42'
 [string]123
 [bool]0
+[char]65                       # A
 [string[]]@(1,2) -join ':'
 [Convert]::ToBase64String([byte[]]@(65,66))
 'abc' -is [string]
@@ -210,6 +240,44 @@ The browser-safe .NET allowlist also supports date/time and collection casts suc
 ```
 
 Casts and type operators are intentionally allowlisted. Arbitrary .NET construction, reflection, and desktop `System.Management.Automation.Language.Parser` APIs are outside the browser-safe scope.
+
+## Variable Scope
+
+Unqualified reads search the current scope and then its parents; ordinary assignments write to the current scope. Functions and `&` create child scopes, while dot invocation uses the caller's scope.
+
+<details>
+<summary>Explicit scopes, private visibility, and variable commands</summary>
+
+| Qualifier | Meaning |
+| --- | --- |
+| `$local:Name` | Read or write only the current scope. |
+| `$script:Name` | Read or write the runtime session's script root. |
+| `$global:Name` | Read or write the runtime session's global root. |
+| `$private:Name` | Read the current scope; a newly declared variable is hidden from ordinary child-scope lookup. |
+
+The browser loader creates no separate script-file or module scopes: `script:` and `global:` select the same root within a runtime session. These variables persist across executions in that session, without being shared with other sessions.
+
+```powershell
+$Count = 1
+& {
+    $local:Count = 10
+    Set-Variable Count 2 -Scope 1
+    "$local:Count/$global:Count" # 10/2
+}
+$Count                           # 2
+```
+
+`Get-Variable`, `Set-Variable`, `Clear-Variable`, and `Remove-Variable` accept `-Scope Local`, `Script`, `Global`, or `Private`, or a nonnegative numeric depth: `0` is current, `1` is the parent, and so on. Explicit scope selection does not search further ancestors. Temporary pipeline, catch, and parameter-binding contexts do not add numeric scope levels. Without `-Scope`, lookup and clearing can find inherited variables, while ordinary setting and removal target the current scope; clearing an inherited value creates a local null without clearing the ancestor.
+
+Prefer separate arguments such as `Get-Variable -Name Count -Scope Global -ValueOnly`. A cmdlet's `-Name 'global:Count'` is not interchangeable with `$global:Count`: names containing colons are literal when `-Scope` is explicit, and the commands differ in how they handle an unscoped qualified name.
+
+Private visibility is a lookup rule, not a security boundary: a command with an explicit ancestor scope can still access a private variable. Ordinary `$private:` assignment to an existing public variable does not make that slot private. A child's ordinary variable can also shadow an ancestor without changing it. Qualified assignment to a visible typed variable retains its conversion constraint; a fresh local shadow has its own value and constraint.
+
+Parameter declarations accept these qualifiers, for example `param([int]$global:Count = 1)`. Root-scoped bindings happen before later defaults and remain applied if a later parameter fails to bind. Binding replaces existing variable attributes and visibility options; only a `private:` parameter makes the target private. In ordinary function or script-block invocation, a newly created root variable retains parameter constraints, while rebinding an existing root variable clears them. Caller-scope callbacks have separate [[parameter restoration rules|Language-Support#pipeline-callback-scope]].
+
+Braces delimit names such as `${local:Display Name}` and `${Count}`. They also disambiguate null-conditional member access such as `${Count}?.Length`; backtick-escaped dollar signs remain literal in expandable strings.
+
+</details>
 
 ## Typed Variables
 
@@ -232,7 +300,7 @@ Ordinary reassignment, compound assignment, and `Set-Variable` apply the existin
 
 `Clear-Variable` retains the constraint and converts null to the type's default where permitted: `int` becomes zero, `string` becomes empty, and an array becomes null. `Remove-Variable` removes the variable and its constraint. Subsequent untyped assignment can then hold another type.
 
-Functions and `&` use child scopes; their local declarations do not constrain caller variables. An ordinary child-scope assignment can shadow a caller's typed variable without inheriting its constraint. Dot invocation and pipeline callbacks use their existing scope. Typed parameters retain supported type and literal `ValidateSet` checks during invocation; callback parameter binding has its own restoration rules described under [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]]. A cast on a member or index assignment converts that write without installing a persistent property constraint.
+Functions and `&` use child scopes; their local declarations do not constrain caller variables. An ordinary child-scope assignment can shadow a caller's typed variable without inheriting its constraint. Dot invocation and pipeline callbacks use their existing scope. Parameter values undergo supported type conversion and literal `ValidateSet` checks when bound; later constraints depend on the target and invocation kind. See [[Variable Scope|Language-Support#variable-scope]] and [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for qualified parameters and restoration. A cast on a member or index assignment converts that write without installing a persistent property constraint.
 
 Assignment-expression output follows PowerShell's distinction between dynamic variables and statically typed function/scriptblock locals:
 
@@ -395,6 +463,16 @@ $Object = [pscustomobject]@{ Name = 'PSWasm'; Value = 42 }
 $Ordered = [ordered]@{ First = 'one'; Second = 'two' }
 ```
 
+An entry's value can be a command, pipeline, or supported statement such as `if`, `foreach`, `switch`, or `try`. Its success output becomes the value: one result is scalar, multiple results form an array, and no output stays distinct from an explicit null. A bare `{ ... }` remains a script-block value; use `& { ... }` to invoke it.
+
+```powershell
+$Summary = @{
+    Status = if ($true) { 'ready' } else { 'waiting' }
+    Values = foreach ($Number in 1..3) { $Number * 10 }
+}
+"$($Summary.Status): $($Summary.Values -join ',')" # ready: 10,20,30
+```
+
 </details>
 
 Ordinary `@{...}` literals create `System.Collections.Hashtable` values with unspecified enumeration order. `[ordered]@{...}` creates a `System.Collections.Specialized.OrderedDictionary` that preserves insertion order. The `[ordered]` literal prefix cannot cast an existing variable: `[ordered]$Map` is a parse error. The same name remains valid as a type literal or with `-is` and `-as`.
@@ -417,7 +495,7 @@ $Ordered.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }
 
 </details>
 
-Ordered integer writes replace an existing position; negative or out-of-range writes fail. String or explicitly object-typed key writes update an existing key or append a new one. Replacing an ordered string key with different casing keeps its position and updates its stored spelling. Dictionary slices retain missing entries as null slots and keep their array shape, including empty and single-item slices.
+Ordered integer writes replace an existing position; negative or out-of-range writes fail. String or explicitly object-typed key writes update an existing key or append a new one. Replacing an ordered string key with different casing keeps its position and updates its stored spelling. Dictionary key slices retain missing keys as null slots and keep their array shape, including empty and single-item slices. Missing ordered positions follow the positional [[slice rules|Language-Support#indexing-and-slices]].
 
 Dictionary values remain scalar in pipelines. Use `GetEnumerator()` to emit key/value entries in dictionary order. A retained enumerator supports `MoveNext()`, `Reset()`, and `Key`, `Value`, `Entry`, and `Current`. The safe ordered-dictionary methods are `Contains`, `Add`, `Insert`, `Remove`, `RemoveAt`, and `Clear`; hashtables also support `ContainsKey`, `ContainsValue`, and `Clone`, but do not have positional insertion/removal methods.
 
@@ -486,7 +564,7 @@ $env:PSWASM_MODE += '-safe'
 
 </details>
 
-This covers variables, `$env:` values inside the runtime context, hashtable and `[pscustomobject]@{}` keys, arrays, `ArrayList`, and allowlisted generic lists. Indexed assignment uses the collection's element type, not the previous value's type: `object[]` accepts mixed values, while typed arrays and lists convert replacements to their element type. Invalid conversions, numeric overflow, and out-of-range array indexes raise errors without replacing the existing element.
+This covers variables, `$env:` values inside the runtime context, hashtable keys, custom-object properties, arrays, `ArrayList`, and allowlisted generic lists. Use member syntax such as `$Object.Name = 'updated'` for a `[pscustomobject]`; named index assignment is not supported. Array/list writes require one scalar index rather than an index array. Indexed assignment uses the collection's element type, not the previous value's type: `object[]` accepts mixed values, while typed arrays and lists convert replacements to their element type. Invalid conversions, numeric overflow, and out-of-range array indexes raise errors without replacing the existing element.
 
 Compound assignment and increment/decrement use the same browser-safe operator semantics as variable assignment. Standalone increment/decrement statements do not emit output; parenthesized prefix/postfix expressions return values like PowerShell. PSWasm does not expose arbitrary .NET property setters or unrestricted reflection.
 
@@ -593,7 +671,7 @@ $Options = @{Flag=$false; Name='splat'}
 Show-Binding -Name explicit @Options # False|explicit|bound=2
 ```
 
-`$PSBoundParameters` contains supplied function parameters under their canonical names, including supplied false or null values. Omitted parameters and default values are excluded. Defaults are evaluated after supplied values are bound, so a default expression can refer to another supplied parameter. `@PSBoundParameters` forwards those supplied values to another function.
+`$PSBoundParameters` contains supplied function parameters under their canonical names, including supplied false or null values. Omitted parameters and default values are excluded. Defaults are evaluated after supplied values are bound, in the same scope as the body. Unqualified variable reads can inherit caller values until a local binding exists; `$local:Name` selects only the invocation's local scope. Before the invocation's `$args`, `$input`, and `$PSBoundParameters` are finalized, defaults can also observe inherited caller values. Local assignments made by a default remain visible to the body. Dot invocation evaluates defaults in the caller's scope. `@PSBoundParameters` forwards supplied values to another function.
 
 </details>
 
@@ -769,7 +847,9 @@ Defaults are evaluated in declaration order on each callback invocation. They ca
 
 Additional `.ForEach()` arguments bind callback parameters positionally; remaining arguments are available in `$args`. Without explicit arguments, pipeline callbacks do not receive the item in `$args`. Parameter defaults are excluded from `$PSBoundParameters`.
 
-For callbacks running in the caller's scope, an already existing parameter variable in that same scope retains its final value. A newly introduced parameter is temporary, and a variable inherited from an outer scope is not overwritten merely by parameter binding. Ordinary assignments outside the parameter list remain in the current scope.
+For callbacks running in the caller's scope, parameters without a `global:` or `script:` qualifier bind in that scope: an existing local retains its final value, a new local is temporary, and an inherited variable is not overwritten merely by binding. Ordinary assignments outside the parameter list remain in the current scope.
+
+A `global:` or `script:` parameter in those caller-scope callbacks targets the session root, but cleanup checks for a same-named variable in the caller's local scope. If none existed, cleanup removes the root target, even if that root variable existed before the callback. Otherwise the updated target remains, and parameter constraints are removed from the caller-local variable.
 
 ```powershell
 $Total = 0
