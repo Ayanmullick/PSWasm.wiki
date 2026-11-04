@@ -2,6 +2,35 @@
 
 PSWasm supports a useful browser-safe subset of PowerShell language syntax. The intent is to keep syntax and behavior close to PowerShell where browser constraints allow it.
 
+## Numeric literals
+
+Use decimal, hexadecimal (`0x10`), binary (`0b1010`), exponent (`1e3`), or fractional (`.5`) notation. Numeric types and suffixes follow PowerShell behavior.
+
+<details>
+<summary>Suffixes, signed values, precision, and numeric types</summary>
+
+```powershell
+0x10                 # 16
+0b1010               # 10
+.5                   # Double: 0.5
+1e3                  # Double: 1000
+2kb                  # Int32: 2048
+1.20d                # Decimal, retaining scale
+4294967295u          # UInt32
+18446744073709551615ul # UInt64
+123456789012345678901234567890n # BigInteger
+```
+
+Type suffixes are `y` (SByte), `uy` (Byte), `s` (Int16), `us` (UInt16), `l` (Int64), `u` (UInt32 or UInt64), `ul` (UInt64), `d` (Decimal), and `n` (BigInteger). Suffixes are case-insensitive. Multipliers `kb`, `mb`, `gb`, `tb`, and `pb` multiply by powers of 1024 and follow a type suffix: `2lgb` is valid. Unsuffixed decimal integers select Int32, Int64, Decimal, then Double as needed; real literals default to Double.
+
+Hexadecimal and binary sign bits depend on digit width and suffix. For example, `0xFFFFFFFF` is Int32 `-1`, while `0xFFFFFFFFu` is UInt32 `4294967295`. An adjacent sign is part of the literal: `-1y` remains SByte, while `- 1y` applies an operator and produces Int32. In command argument mode, signed arguments remain text unless enclosed in an expression; an out-of-range numeric-looking argument can also remain text. Expressions reject out-of-range typed literals.
+
+Numeric values support casts, comparisons, bitwise operations, typed arrays, and the existing collection helpers. Fixed-width numeric types expose `MinValue` and `MaxValue`. Numeric `.ToString()` and `.ToString('X')`/`.ToString('R')` use the corresponding .NET format; ordinary language string conversion uses PowerShell's Double/Single precision. `ConvertTo-Json` preserves UInt64, Decimal, and BigInteger values as JSON numbers.
+
+PowerShell distinguishes a numeric array's actual type from CLR-compatible casts. A UInt32 array does not satisfy `-is [int[]]`, but casting it to `[int[]]` preserves the compatible array reference and its UInt32 element type. Repetition preserves the actual element type.
+
+</details>
+
 ## Operators
 
 The browser-safe operator set currently includes:
@@ -31,7 +60,7 @@ $Repeated -join ','        # '1,2,1,2'
 $Repeated -is [int[]]      # True; repetition preserves the array element type
 ```
 
-Numeric arithmetic preserves `int`, `long`, `double`, or `decimal` according to its operands; `byte` promotes to `int`, and `decimal` takes precedence over `double`. Integer overflow promotes the result to `double`; decimal overflow raises an error. Exact integer division keeps the integer type, while fractional integer division produces `double`:
+Numeric arithmetic supports signed and unsigned integers, `double`, `decimal`, and `bigint`. Small integer operands promote to `int`; signed/unsigned combinations select a compatible numeric type. Fixed-width integer overflow promotes the result to `double`; decimal overflow raises an error. Exact fixed-width integer division keeps the integer type, while fractional integer division produces `double`. BigInteger division remains integral, and mixed BigInteger operations can truncate fractional operands; operand order matters when Decimal is involved:
 
 ```powershell
 ([long]8 / 2) -is [long]   # True
@@ -51,7 +80,7 @@ try { 1 / 0 } catch { 'division error' }
 +$null                    # 0
 ```
 
-`++` and `--` accept numeric values or null and reject strings and booleans, including environment-variable values stored as strings. Prefix mutation returns the new value; postfix mutation returns the original value. Standalone mutation statements emit no output. Parentheses or a pipeline emit the value; assignment captures it:
+`++` and `--` accept fixed-width numeric values or null and reject BigInteger, strings, and booleans, including environment-variable values stored as strings. BigInteger values also cannot be range endpoints. Prefix mutation returns the new value; postfix mutation returns the original value. Standalone mutation statements emit no output. Parentheses or a pipeline emit the value; assignment captures it:
 
 ```powershell
 $Count = 1
@@ -185,6 +214,84 @@ if (@($false,$false)) { 'true' } else { 'false' }
 [Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:03-collections-hashtables -->
 
+## Collection Member Access
+
+Member access first uses the collection's own member, such as an array's `Count` or `Length`. Otherwise, it looks through the collection's items, including nested collections, for the requested property or allowlisted method.
+
+<details>
+<summary>Nested lookup, result shape, and method calls</summary>
+
+```powershell
+$Rows = @([pscustomobject]@{Name='one'}, [pscustomobject]@{Name='two'})
+$Rows.Name -join ','                  # one,two
+$Rows.Name.ToUpperInvariant() -join ',' # ONE,TWO
+$Rows.Count                          # 2: the array's own member
+$Method = 'ToUpperInvariant'
+('one','two').$Method() -join ','      # ONE,TWO: computed method name
+```
+
+Nested lookup continues only when an item lacks the requested member. A successful property or method result is enumerated one level; arrays nested inside that result remain arrays. One collected result becomes a scalar, while multiple results form an array. Strings, dictionaries, and custom objects remain single result values.
+
+Property enumeration omits null input items and ordinary scalar items without the property. Actual null property values remain in the results. A missing property on a custom object contributes a null value. If no property values are collected, the expression returns actual `$null`, so `@($Items.Missing).Count` is `1` when the overall result is null.
+
+Ordinary method calls evaluate the receiver, computed name, and arguments once before enumerating the target items. Each item must provide the method or permit further collection lookup; a null item, missing method, or failed invocation raises an error. An empty collection cannot supply a missing method. Calls that all return `void` or empty collections produce no output. If an item fails, earlier collected return values are discarded, but mutations and other side effects already performed remain. Cyclic member lookup raises an error.
+
+Null-conditional access (`?.`) first checks the receiver for null. A null receiver skips the member name and arguments. In native PowerShell, a non-null receiver expression is evaluated again for the actual access; PSWasm preserves that behavior. Store a receiver with side effects in a variable before using `?.` when it must run only once.
+
+String `ToUpper()` and `ToLower()` use the runtime's current culture; `ToUpperInvariant()` and `ToLowerInvariant()` use invariant casing. Method enumeration uses the same browser-safe .NET allowlist as direct calls and does not enable arbitrary reflection or the full PowerShell extended type system.
+
+</details>
+
+## Collection Iteration and Filtering
+
+The intrinsic `.ForEach()` and `.Where()` methods operate on collection items without a pipeline. Callbacks use `$_` and the caller's scope; see [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for parameter and automatic-variable behavior.
+
+<details>
+<summary>ForEach overloads and collection results</summary>
+
+```powershell
+$Rows = @([pscustomobject]@{Name='one'}, [pscustomobject]@{Name='two'})
+$Rows.ForEach('Name')                    # read each member
+$Rows.ForEach('Name', 'updated')         # set each writable member
+('one','two').ForEach('Substring', 1)    # call an allowlisted method: ne, wo
+('1','2').ForEach([int])                 # convert each item: 1, 2
+(1,2).ForEach({ param($Scale) $_ * $Scale }, 10) # explicit callback argument: 10, 20
+```
+
+Script-block and member-name intrinsic overloads return collections, including empty and single-item results, rather than automatically unwrapped scalars. Use `.Count`, indexing, or pipeline enumeration to consume them. Member getter and method overloads preserve array-valued results as individual collection items; they do not flatten them as direct collection member enumeration does. Missing getters contribute null entries, setters return an empty collection, and void member-method results contribute null entries. Script-block overloads collect ordinary callback output instead.
+
+A scalar type argument such as `[int]` produces a typed collection. Supported array or generic-list type arguments produce that target type instead; for example, `('1','2').ForEach([int[]])` returns an `Int32[]`.
+
+Member lookup, assignment, methods, and type conversion remain limited to the browser-safe allowlist. A failed item stops the operation without returning the partially collected result; earlier mutations remain applied.
+
+The member-name overload uses hashtable keys for `Hashtable` values, but actual .NET members for `OrderedDictionary` values. To read an ordered dictionary's entry, use a script block such as `.ForEach({ $_['Name'] })`.
+
+An actual instance method takes precedence over the intrinsic. Allowlisted generic `List<T>` values have a real `ForEach(Action<T>)` method accepting one script-block argument. It passes each item positionally to `param($Item)` or unbound `$args`; `$_` is inherited from the caller. Each invocation has a fresh child scope, discards success output, and returns void. Explicit writes to outer or script scope and mutations of shared objects remain visible to the caller.
+
+</details>
+
+<details>
+<summary>Where modes, limits, and predicate evaluation</summary>
+
+Use `$Items.Where({ predicate }, 'Mode', count)`. The mode and count are optional; the default mode is `Default`.
+
+| Mode | Selection |
+| --- | --- |
+| `Default` | Matching items, stopping when a positive count is reached. |
+| `First` | The first matching item, or the requested number of matches. |
+| `Last` | The last matching item, or the requested number of matches, after checking all input. |
+| `SkipUntil` | The first matching item and following items; the predicate stops running after the first match. |
+| `Until` | Items before the first match; excludes that match and stops. |
+| `Split` | Two collections: selected matches and everything else. Once a positive match limit is reached, remaining items go to the second collection without further predicate calls. |
+
+Omitted or zero count means one item for `First` and `Last`, and no limit for the other modes. Negative counts and invalid modes raise errors before any predicate runs. Limits stop unnecessary callbacks and preserve unread items in a retained enumerator when the mode permits early completion.
+
+With a script-block predicate, results are collections even when empty or single-item. Nested input items remain intact. `Split` returns a two-element array containing the two collections.
+
+A null predicate is supported for positional selection in the non-default modes: `First` and `Until` take a prefix, `Last` takes a suffix, `SkipUntil` skips a prefix, and `Split` divides at that position. These forms return arrays; prefix selection can retain null padding beyond the input length. For example, `(1,2).Where($null,'First',4)` returns `1,2,$null,$null`. `Default` requires a script-block predicate.
+
+</details>
+
 ## Indexing and Slices
 
 Arrays, strings, and supported lists accept scalar positions and collection slices. Negative positions count from the end; a slice remains an `object[]` even when it selects zero or one item.
@@ -228,7 +335,7 @@ The browser-safe cast subset accepts common primitive type literals and primitiv
 ('bad' -as [int]) ?? 'not convertible'
 ```
 
-Supported scalar cast names include `string`, `bool`, `switch`, `int`, `long`, `double`, `decimal`, `byte`, `object`, and `void`, plus matching `System.*` names and simple array forms such as `byte[]` and `string[]`. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`.
+Supported scalar cast names include `string`, `char`, `bool`, `switch`, `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `float`, `double`, `decimal`, `bigint`, `object`, and `void`. Numeric aliases such as `int16`, `uint32`, and `single`, their full .NET names (including `System.Numerics.BigInteger`), and supported array forms are accepted. The same primitive allowlist is used for `-is`, `-isnot`, and `-as`.
 
 The browser-safe .NET allowlist also supports date/time and collection casts such as:
 
@@ -335,7 +442,7 @@ PSWasm does not expose the static `[regex]` type, file-backed `Select-String`, f
 Double-quoted strings and expandable here-strings support variable expansion, braced variable expansion, environment variable expansion, and `$()` subexpressions:
 
 <details>
-<summary>Variable expansion and here-string examples</summary>
+<summary>Quoting, escapes, subexpressions, and command arguments</summary>
 
 ```powershell
 $Token = @{Token='abc123'}
@@ -356,6 +463,21 @@ $Query = @'
 requests
 | take 10
 '@
+```
+
+Doubled delimiters include a quote inside an ordinary quoted string: `'It''s literal'` produces `It's literal`, and `"Say ""hello"""` produces `Say "hello"`. Smart single and double quotes are also recognized as quoting delimiters.
+
+Expandable strings recognize backtick escapes, including `` `n `` (newline), `` `t `` (tab), `` `v `` (vertical tab), and `` `u{41} `` (Unicode `A`). Backticks and variable markers remain literal in single-quoted strings. Nested `$()` expressions, including their own strings and parentheses, are parsed with the containing script before execution; malformed nested syntax cannot be deferred until interpolation runs.
+
+Command arguments use PowerShell argument mode. A word that begins with bare text can combine adjacent quoted text and variable references into one argument. A leading quoted string or expression instead has its own boundary; following bare text becomes another argument. Arithmetic-looking text stays literal unless expression syntax requests evaluation:
+
+```powershell
+$Name = 'PSWasm'
+Write-Output pre"-$Name"-post  # one argument: pre-PSWasm-post
+Write-Output label=$Name      # one argument: label=PSWasm
+Write-Output "pre"post        # two arguments: pre, post
+Write-Output 1+2              # literal text: 1+2
+Write-Output (1+2)            # evaluated number: 3
 ```
 
 </details>

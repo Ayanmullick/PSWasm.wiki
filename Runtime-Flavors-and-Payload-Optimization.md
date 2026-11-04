@@ -30,7 +30,7 @@ Named flavor intent:
 | `AzAuth` | on | on | on | on | 4.54 MiB | 1.45 MiB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, user-delegated Entra tokens, and authenticated Azure REST calls. |
 | `full` | on | on | on | on | 4.54 MiB | 1.45 MiB | Same current full browser host behavior. |
 
-Sizes are CI Release-build measurements from the **2026-10-27** [Deploy Pages build](https://github.com/Ayanmullick/PSWasm/actions/runs/40573178853/job/122432519327#step:9:1), step **Publish hosted browser flavors**, for commit `e25fe60` with .NET SDK `10.0.403`. Values are expressed in MiB (1 MiB = 1,048,576 bytes).
+Sizes are CI Release-build measurements from the **2026-10-28** [Build, Scan, and Deploy Pages build](https://github.com/Ayanmullick/PSWasm/actions/runs/40775567313/job/123123858544#step:9:1), step **Publish hosted browser flavors**, for commit `4fc9056` with .NET SDK `10.0.403`. Values are expressed in MiB (1 MiB = 1,048,576 bytes).
 
 Expected transfer size uses each file's Brotli (`.br`) size when available, otherwise gzip (`.gz`), otherwise its uncompressed size; it is an estimate, not observed browser traffic. Treat these sizes as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 
