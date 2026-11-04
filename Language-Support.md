@@ -893,15 +893,42 @@ Get-Default # 1, 2, body
 
 ## Error Handling
 
-The `try` / `catch` / `finally` support follows the browser-safe subset of PowerShell terminating error handling. Untyped `catch` blocks catch PSWasm runtime errors, `finally` always runs, and caught errors are available as `$_` / `$PSItem` with fields such as `Message`, `Exception`, and `FullyQualifiedErrorId`.
+The `try` / `catch` / `finally` support follows the browser-safe subset of PowerShell terminating error handling. Typed `catch` clauses select handlers by exception type; an untyped `catch` provides a fallback. Unmatched errors propagate after `finally` runs. Caught errors are available as `$_` / `$PSItem` with fields such as `Message`, `Exception`, and `FullyQualifiedErrorId`.
 
-`Exception` is a browser-safe data descriptor containing `Message` and `TypeName`, rather than a reflected CLR exception. Earlier PSWasm versions exposed `Exception` as a type-name string; scripts using that value should now use `$_.Exception.TypeName`. The existing `$_.Message` remains available, and `$_.Exception.Message` follows the familiar PowerShell access pattern.
+<details>
+<summary>Typed filters, handler order, and supported exception types</summary>
+
+```powershell
+try {
+    1 / 0
+} catch [System.DivideByZeroException], [System.FormatException] {
+    "Handled: $($_.Exception.GetType().Name)" # Handled: DivideByZeroException
+} catch [System.Exception] {
+    'General error handler'
+} finally {
+    'cleanup'
+}
+```
+
+A clause can list several comma-separated type filters. Put derived exception types before their base types and an untyped catch last. A later clause already covered by an earlier known type, or any clause after an untyped catch, is rejected during parsing. Repeated or overlapping filters within the same clause are permitted. Newlines may separate `try`, `catch`, filters, and their bodies; semicolons end the statement.
+
+Supported filters include the `System.Exception` hierarchy for arithmetic, argument, conversion, and other allowlisted errors, plus PowerShell types such as `System.Management.Automation.RuntimeException`, `PSInvalidCastException`, `MethodInvocationException`, `CommandNotFoundException`, and `ActionPreferenceStopException` in that namespace. Use qualified names for PowerShell exception types. Common System names also accept their short form, such as `[Exception]` and `[DivideByZeroException]`.
+
+The type set is an explicit browser allowlist. Catch filters do not enable arbitrary assembly loading, exception constructors, or desktop capabilities. Filters such as `[string]` and `[int]` are legal but cannot match an exception; `[object]` matches the common base class. Interface filters do not match through interface implementation.
+
+Unknown filter names are resolved only when the try block raises a terminating error. At that point all filters are resolved before handler selection, including those after an otherwise matching clause. An unavailable type therefore raises a resolution error, and `finally` still runs. A try block that completes successfully does not resolve its unused filters.
+
+Handler selection considers both PowerShell error wrappers and their underlying exception types. For example, division by zero can be handled as `System.DivideByZeroException` or through the applicable PowerShell wrapper/base hierarchy. Selection follows PowerShell's type specificity rules; the wrapper and inner type can lead to different matching clauses.
+
+</details>
+
+`Exception` is a browser-safe data descriptor containing `Message` and `TypeName`. Its allowlisted `.GetType().Name` / `.FullName` and `-is` checks expose the supported exception identity without reflection. Earlier PSWasm versions exposed `Exception` as a type-name string; scripts using that value should now use `$_.Exception.TypeName`. The existing `$_.Message` remains available, and `$_.Exception.Message` follows the familiar PowerShell access pattern. Changing descriptor fields does not change the runtime's trusted exception type or identity.
 
 Caught `Write-Error` failures with `-ErrorAction Stop` or `$ErrorActionPreference = 'Stop'` retain one original record in `$Error`, without first emitting an error-stream record. `$_.Exception.Message` contains the original message. Warning and information streams still emit their record before a corresponding `Stop` action terminates execution.
 
 Bare `throw` rethrows the currently handled error when written inside a `catch`, including functions and script blocks defined there. A function defined outside `catch` does not become a rethrow merely because it is called from one. Nested catches restore the previous error when they exit; a bare throw outside catch, or without an active error, raises `ScriptHalted`.
 
-`throw $_` and saved runtime error records preserve the original error; `throw $_.Exception` also preserves its exception identity, with the error ID chosen for throwing that exception. Catch records are separate wrappers sharing the exception descriptor. `$Error` avoids duplicating the most recent exception, but rethrowing an older error after another error adds it back at the front. Ordinary lookalike hashtables remain values, not error records.
+`throw $_` throws the current error record, while `throw $_.Exception` throws its exception descriptor and chooses the corresponding error ID. A typed catch can expose an inner exception while `$Error[0]` retains the original wrapper. Bare `throw` preserves the original propagation path; explicitly throwing the selected inner record or descriptor can therefore select a different outer handler and add an error-history entry. Catch records are separate wrappers, and records representing the same exception share its identity. `$Error` avoids duplicating the most recent exception, but rethrowing an older error after another error adds it back at the front. Ordinary lookalike hashtables remain values, not error records.
 
 The operand of `throw` can be an expression or pipeline, such as `throw (1 + 2)` or `throw Write-Output 'failed'`. Strings supply the message, arrays join their elements using `$OFS`, and null or no output produces `ScriptHalted`; an empty string or empty array produces an empty message. An error while evaluating the operand takes precedence and discards its partial success output.
 
