@@ -23,7 +23,7 @@ The first runtime supports:
 * `if` / `elseif` / `else`
 * `foreach`, `while`, and `for` loops with browser-safe iteration guards
 * `switch` with exact, wildcard, regex, default, `break`, and `continue` behavior
-* browser-safe script functions with positional arguments, simple named parameters, `$args`, and `$input`
+* browser-safe script functions with positional arguments, simple named parameters, `$args`, and `$input`; declarations and calls support `local:`, `script:`, `global:`, and `private:` qualifiers as described under [[Function Scope|Language-Support#function-scope]]
 * `&` invocation of script blocks and registered command/function names, plus `.` invocation of script blocks/functions in the current scope
 * `return` with expressions, commands, and pipelines, plus `break` and `continue`
 * `try` / `catch` / `finally` and `throw`, including original-error rethrows
@@ -38,7 +38,7 @@ The first runtime supports:
 * grouped assignment expressions such as `($var = 1 + 2)`
 * postfix variable statements such as `$i++` and `$i--`
 * pipeline chain operators `&&` and `||`
-* browser-safe operators adapted from PowerShell `TokenTraits`
+* browser-safe operators adapted from PowerShell `TokenTraits`, including null-conditional member access (`?.`) and indexing (`?[...]`)
 * a basic object pipeline for registered browser commands
 * a pluggable command registry
 
@@ -151,4 +151,4 @@ $Authorization = [Uri]::EscapeDataString("type=${KeyType}&ver=${TokenVer}&sig=$S
 
 ## Out of Scope
 
-The runtime intentionally does not include the full PowerShell host, providers, native command execution, remoting, jobs, module autoloading, profiles, formatting data, help, or OS-specific APIs. It also does not reproduce the full `System.Management.Automation` parse-mode split between command mode and expression mode; the browser profile flattens those modes and maps each useful operator to browser-safe AST and executor behavior.
+The runtime intentionally does not include the full PowerShell host, providers, native command execution, remoting, jobs, module autoloading, profiles, formatting data, help, or OS-specific APIs. Command-argument and expression parsing follow native PowerShell for the documented subset; this is not the complete `System.Management.Automation` parser.

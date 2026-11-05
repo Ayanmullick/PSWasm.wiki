@@ -36,7 +36,7 @@ PowerShell distinguishes a numeric array's actual type from CLR-compatible casts
 The browser-safe operator set currently includes:
 
 * arithmetic/range: `+`, `-`, `*`, `/`, `%`, `..`
-* grouped assignment, compound assignment, prefix/postfix mutation, ternary, null-conditional member access, and null coalescing: `($var = value)`, `$sum += $_`, `++$var`, `$var--`, `$condition ? 'yes' : 'no'`, `${item}?.Name`, `??`, `??=`
+* grouped assignment, compound assignment, prefix/postfix mutation, ternary, null-conditional member/index access, and null coalescing: `($var = value)`, `$sum += $_`, `++$var`, `$var--`, `$condition ? 'yes' : 'no'`, `${item}?.Name`, `${items}?[0]`, `??`, `??=`
 * logical and bitwise: `!`, `-not`, `-and`, `-or`, `-xor`, `-bnot`, `-band`, `-bor`, `-bxor`, `-shl`, `-shr`
 * comparisons: `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le` and case-sensitive `-c*` variants
 * wildcard/regex/string: `-like`, `-notlike`, `-match`, `-notmatch`, `-replace` and case-sensitive `-c*` variants
@@ -133,15 +133,29 @@ $Value = $UseDefault ? 'fallback' : (Invoke-WebRequest $Uri).Content
 $Cache ??= 'created-once'
 ```
 
-Null-conditional member access returns `$null` when the target is `$null`, and otherwise follows the same browser-safe member access behavior as `.`:
+Null-conditional member access (`?.`) and indexing (`?[...]`) return `$null` when the receiver is null. Otherwise, member lookup and index selection follow the ordinary browser-safe rules. See [receiver evaluation](#collection-member-access) for side effects:
 
 ```powershell
 $Name = ${MaybeObject}?.Name ?? 'missing'
 $Trimmed = ${MaybeText}?.Trim() ?? ''
+$First = ${MaybeItems}?[0] ?? 'missing'
 (${Rows}?.Name) -join ','
 ```
 
-Use braces around a variable before `?.`: PowerShell permits `?` inside an ordinary variable name, so `$item?.Name` reads the `Name` member of a variable named `item?`.
+Use braces around a variable before `?.` or `?[`: PowerShell permits `?` inside an ordinary variable name, so `$item?.Name` reads the `Name` member of a variable named `item?`.
+
+Parenthesize a null-conditional expression passed to a command. An initial variable followed by `?.` or `?[` is otherwise part of an expanded text argument:
+
+```powershell
+${Text} = 'hello'
+Write-Output (${Text}?.Length) # 5
+Write-Output ${Text}?.Length   # hello?.Length
+Write-Output (${Text}?[1])     # e
+```
+
+Null-conditional access cannot itself be an assignment or increment target. An outer ordinary member/index access can still be a target, such as `${Rows}?[0].Name = 'updated'`.
+
+Current parser limitation: block comments containing spaces or newlines immediately after an unquoted member name are not yet supported. Put those comments on a separate line.
 
 </details>
 
@@ -156,7 +170,29 @@ Use braces around a variable before `?.`: PowerShell permits `?` inside an ordin
 [Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:02-variables-strings-operators -->
 
+### Wildcard Matching
+
+`-like`, `-notlike`, and `switch -Wildcard` use PowerShell string patterns: `*` matches any number of characters, `?` matches one, and brackets define sets or ranges such as `[ae]` or `[a-z]`. Matching covers the entire string, including newlines. Use a backtick to escape a pattern metacharacter. Malformed brackets and reversed ranges raise errors.
+
+<details>
+<summary>Wildcard sets, escaping, and case-sensitive comparisons</summary>
+
+```powershell
+'cat' -like 'c[ae]t'       # True
+'B' -like '[a-c]'          # True
+'B' -clike '[a-c]'         # False
+'file*' -like 'file`*'     # True; the star is literal
+'!' -like '[!a]'           # True; ! and ^ are literal set characters, not negation
+('cat','cot','bat' -like 'c[ao]t') -join ',' # cat,cot
+```
+
+Single-quoted strings preserve pattern backticks. Double-quoted strings apply PowerShell string escaping before pattern matching. Wildcards do not update `$Matches`; use `-match` for regular expressions and capture groups. This is string matching, without filesystem or provider expansion.
+
+</details>
+
 ## Arrays
+
+Comma array literals bind before binary operators. `(1,2 + 3)` appends `3` to the array, and `(1,2,3 -eq 2)` filters the whole array. Parenthesize an individual calculation when it should form just one element, as in `1,(2 + 3)`.
 
 Comma arrays and `@(...)` array subexpressions are both supported. `@(...)` runs its contents as PowerShell statements and captures output into an array, so assignments do not become output:
 
@@ -236,7 +272,7 @@ Property enumeration omits null input items and ordinary scalar items without th
 
 Ordinary method calls evaluate the receiver, computed name, and arguments once before enumerating the target items. Each item must provide the method or permit further collection lookup; a null item, missing method, or failed invocation raises an error. An empty collection cannot supply a missing method. Calls that all return `void` or empty collections produce no output. If an item fails, earlier collected return values are discarded, but mutations and other side effects already performed remain. Cyclic member lookup raises an error.
 
-Null-conditional access (`?.`) first checks the receiver for null. A null receiver skips the member name and arguments. In native PowerShell, a non-null receiver expression is evaluated again for the actual access; PSWasm preserves that behavior. Store a receiver with side effects in a variable before using `?.` when it must run only once.
+Null-conditional access (`?.` or `?[...]`) first checks the receiver for null. A null receiver skips the computed member name, method arguments, or index expression. In native PowerShell, a non-null receiver expression is evaluated again for the actual access; PSWasm preserves that behavior. Store a receiver with side effects in a variable before using null-conditional access when it must run only once.
 
 String `ToUpper()` and `ToLower()` use the runtime's current culture; `ToUpperInvariant()` and `ToLowerInvariant()` use invariant casing. Method enumeration uses the same browser-safe .NET allowlist as direct calls and does not enable arbitrary reflection or the full PowerShell extended type system.
 
@@ -393,7 +429,7 @@ Private visibility is a lookup rule, not a security boundary: a command with an 
 
 Parameter declarations accept these qualifiers, for example `param([int]$global:Count = 1)`. Root-scoped bindings happen before later defaults and remain applied if a later parameter fails to bind. Binding replaces existing variable attributes and visibility options; only a `private:` parameter makes the target private. In ordinary function or script-block invocation, a newly created root variable retains parameter constraints, while rebinding an existing root variable clears them. Caller-scope callbacks have separate [[parameter restoration rules|Language-Support#pipeline-callback-scope]].
 
-Braces delimit names such as `${local:Display Name}` and `${Count}`. They also disambiguate null-conditional member access such as `${Count}?.Length`; backtick-escaped dollar signs remain literal in expandable strings.
+Braces delimit names such as `${local:Display Name}` and `${Count}`. They also disambiguate null-conditional access such as `${Count}?.Length` and `${Items}?[0]`; backtick-escaped dollar signs remain literal in expandable strings.
 
 </details>
 
@@ -776,13 +812,11 @@ for ($j = 0; $j -lt 3; $j = $j + 1) {
     $j
 }
 
-switch ('browser') {
+switch -Wildcard ('browser') {
     'server' { 'server path' }
     'brow*' { 'browser path' }
     default { 'fallback path' }
 }
-
-switch supports browser-safe `-Wildcard`, `-Exact`, `-Regex`, and `-CaseSensitive` matching modes. The current switch input is available as `$_` and `$PSItem` while patterns and action blocks run.
 
 function Add-Prefix($Text) {
     "pre-$Text"
@@ -804,7 +838,67 @@ $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Nam
 
 </details>
 
+Plain `switch` uses exact, case-insensitive matching. Use `-Wildcard` for patterns, `-Regex` for regular expressions, or `-CaseSensitive` to distinguish letter case. If several matching modes are supplied, the last `-Exact`, `-Wildcard`, or `-Regex` wins. The current input is available as `$_` and `$PSItem` while patterns and action blocks run.
+
+### Function Scope
+
+Function declarations and calls recognize `local:`, `script:`, `global:`, and `private:` prefixes, case-insensitively. Ordinary declarations create or replace a function in the current scope. A qualified call searches only its selected scope; an unqualified call searches outward and skips private functions belonging to ancestor scopes.
+
+<details>
+<summary>Function visibility, shadowing, and session lifetime</summary>
+
+```powershell
+function Get-Greeting { 'outer' }
+& {
+    function private:Get-Greeting { 'inner' }
+    Get-Greeting           # inner
+    & { Get-Greeting }     # outer; the private function is hidden from this child
+    function global:Get-SharedGreeting { 'shared' }
+}
+Get-Greeting               # outer
+global:Get-SharedGreeting  # shared
+& 'global:Get-SharedGreeting' # shared; call and dot invocation also accept scoped names
+```
+
+`local:` declarations stay in the current scope; ordinary function calls and `&` create child scopes, while dot invocation shares its caller's scope. `private:` additionally hides a declaration from child-scope invocation. Redeclaring it without `private:` removes that restriction.
+
+In PSWasm, `script:` and `global:` both select the runtime session root. Functions there survive later executions in the same session; temporary child definitions do not. This does not add module scopes or a Function provider. Scope selection does not capture the defining caller's variables: a function still uses its invocation scope and dynamic parent lookup.
+
+As in native PowerShell, `Get-Command` discovery can list an ancestor's private function even though invocation from a child cannot call it. Scope prefixes apply to script functions, not built-in command names.
+
+</details>
+
+### Parameter Declarations
+
 Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Primitive parameter types use the browser-safe cast allowlist above, including `[switch]` parameters as boolean switch values. Simple literal `[ValidateSet(...)]` values are enforced case-insensitively. Other metadata attributes are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding or advanced validation attributes in this browser-safe subset. Dynamic parameters are not included yet.
+
+Parameter declarations must be separated by commas. Newlines and comments can separate types, attributes, names, and default expressions, but do not replace the comma between parameters. Duplicate parameter names are rejected case-insensitively, and malformed declarations are rejected before any script statements run.
+
+A function can declare parameters after its name or in a leading body `param(...)` block. A nonempty signature cannot be combined with a body `param()` block, even when that block is empty. An empty signature can precede a body parameter block.
+
+<details>
+<summary>Multiline parameter declarations and ordered type constraints</summary>
+
+```powershell
+function Show-Count {
+    param(
+        [int]
+        [Alias('n')]
+        $Count = '7'
+    )
+    "$($Count.GetType().Name):$Count"
+}
+Show-Count -n '12' # Int32:12
+
+function Show-Converted([string][int]$Value) { $Value }
+Show-Converted 1.5          # '2'
+Show-Converted -Value '007' # '7'
+Show-Converted '007'        # '007'
+```
+
+Supported attributes can appear before or after type constraints without removing the parameter type. Multiple type constraints convert from right to left, with the first type defining the final parameter type. Named arguments and explicit defaults apply the conversion chain. Positional binding first accepts an already compatible value, including collection elements that need no conversion; the last example therefore retains its leading zeros. Multiple constraints also remain active on later assignments. All conversions use the browser-safe type allowlist.
+
+</details>
 
 Named script-function calls accept declared aliases and unambiguous parameter-name prefixes. Switches do not consume positional arguments: `-Flag Ada` turns the switch on and leaves `Ada` for the next positional parameter. Use `-Flag:$false` to pass an explicit false switch value. Repeated explicit bindings of the same parameter and ambiguous prefixes raise errors.
 
