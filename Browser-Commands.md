@@ -113,9 +113,9 @@ The generated DOM uses classes such as `pswasm-stream-error`, `pswasm-stream-war
 
 <!-- pswasm-codepen:08-streams-error-handling -->
 <details>
-<summary>View lesson 8 preview: Streams &amp; Error Handling</summary>
+<summary>View lesson 8 preview: Streams</summary>
 
-[![Streams & Error Handling lesson preview](images/codepen/08-streams-error-handling.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Streams lesson preview](images/codepen/08-streams-error-handling.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
 
 </details>
 

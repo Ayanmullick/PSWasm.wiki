@@ -292,6 +292,17 @@ A null predicate is supported for positional selection in the non-default modes:
 
 </details>
 
+<!-- pswasm-codepen:12-collection-methods -->
+<details>
+<summary>View lesson 12 preview: Collection Methods</summary>
+
+[![Collection Methods lesson preview](images/codepen/12-collection-methods.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+
+</details>
+
+[Open the playground and select lesson 12](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+<!-- /pswasm-codepen:12-collection-methods -->
+
 ## Indexing and Slices
 
 Arrays, strings, and supported lists accept scalar positions and collection slices. Negative positions count from the end; a slice remains an `object[]` even when it selects zero or one item.
@@ -386,6 +397,17 @@ Braces delimit names such as `${local:Display Name}` and `${Count}`. They also d
 
 </details>
 
+<!-- pswasm-codepen:11-variable-scopes -->
+<details>
+<summary>View lesson 11 preview: Variable Scopes</summary>
+
+[![Variable Scopes lesson preview](images/codepen/11-variable-scopes.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+
+</details>
+
+[Open the playground and select lesson 11](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+<!-- /pswasm-codepen:11-variable-scopes -->
+
 ## Typed Variables
 
 An assignment such as `[int]$Count = 1` retains a type constraint for later writes. A bare `[int]$Count` expression only casts the current value; `$Count = [int]'1'` only casts the assigned value. Neither expression installs a persistent constraint.
@@ -424,6 +446,17 @@ Scalar Boolean constraints on dynamic variables and parameter binding reject str
 This support uses the existing browser-safe type allowlist; it does not enable arbitrary .NET types or `[void]` variables. Exact native optimizer errors for cast-parenthesized variable targets and typed automatic/reserved variable slots remain fidelity gaps.
 
 </details>
+
+<!-- pswasm-codepen:10-typed-variables -->
+<details>
+<summary>View lesson 10 preview: Typed Variables</summary>
+
+[![Typed Variables lesson preview](images/codepen/10-typed-variables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+
+</details>
+
+[Open the playground and select lesson 10](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+<!-- /pswasm-codepen:10-typed-variables -->
 
 ## Regular Expressions
 
@@ -942,6 +975,17 @@ try {
 }
 ```
 
+<!-- pswasm-codepen:13-error-handling -->
+<details>
+<summary>View lesson 13 preview: Catch, Cleanup &amp; Rethrow</summary>
+
+[![Catch, Cleanup & Rethrow lesson preview](images/codepen/13-error-handling.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+
+</details>
+
+[Open the playground and select lesson 13](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+<!-- /pswasm-codepen:13-error-handling -->
+
 ### Execution Status
 
 `$?` is read-only status shared across script and pipeline callbacks. It reflects execution success, independently of retained `$Error` history. A standalone `$?` expression observes the preceding value before completing successfully; assigning that value to another variable also succeeds. Command captures preserve their command status. `$()` and `@()` containing statements follow the last executed inner statement; the empty forms `$()` and `@()` succeed.
@@ -954,10 +998,6 @@ Write-Error 'failed' -ErrorAction SilentlyContinue
 Write-Error 'retry' -ErrorAction SilentlyContinue || 'recovered'
 "chain=$?"                        # chain=True; earlier errors remain in $Error
 ```
-
-<!-- pswasm-codepen:08-streams-error-handling-errors -->
-[Open the playground and select lesson 8](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
-<!-- /pswasm-codepen:08-streams-error-handling-errors -->
 
 ## Pipeline Callback Scope
 
