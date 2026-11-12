@@ -155,7 +155,7 @@ Write-Output (${Text}?[1])     # e
 
 Null-conditional access cannot itself be an assignment or increment target. An outer ordinary member/index access can still be a target, such as `${Rows}?[0].Name = 'updated'`.
 
-Current parser limitation: block comments containing spaces or newlines immediately after an unquoted member name are not yet supported. Put those comments on a separate line.
+Block comments containing spaces or newlines can follow an unquoted member name, including before a following member or index access. See [[Authoring Syntax|Language-Support#authoring-syntax]] for comment placement.
 
 </details>
 
@@ -561,7 +561,7 @@ Expansion proceeds left to right, including `$?` and `${?}`. A backtick before `
 
 ## Authoring Syntax
 
-Line comments, region comments, block comments, backtick line continuation, and implicit line continuation after PowerShell continuation tokens are supported as authoring syntax:
+Line comments, region comments, block comments, backtick line continuation, and implicit line continuation after PowerShell continuation tokens are supported as authoring syntax. Block comments can follow simple member names and unquoted hashtable keys. They may separate a member from a following index or member operator, but a method's opening `(` must immediately follow its name. They can also follow type and attribute names, including before array or generic type brackets; a comment cannot join two parts of a type name. Block comments end at the first `#>`; they do not nest:
 
 <details>
 <summary>Comments and line continuation examples</summary>
@@ -569,6 +569,8 @@ Line comments, region comments, block comments, backtick line continuation, and 
 ```powershell
 #region setup
 <# ignored block comment #>
+$Rows = @{ Values<# values to select #> = @(10, 20) }
+$Rows.Values<# select the second value #>[1]
 $Name = 'PS' + `
     'Wasm'
 
