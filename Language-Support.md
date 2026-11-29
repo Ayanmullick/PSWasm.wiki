@@ -60,6 +60,8 @@ $Repeated -join ','        # '1,2,1,2'
 $Repeated -is [int[]]      # True; repetition preserves the array element type
 ```
 
+Range and format operators bind more tightly than addition. For example, `1..3 + 1` appends an element and produces `1, 2, 3, 1`. Write `1..(3 + 1)` to extend the range to 4. Commas can supply format arguments directly, as in `'{0}{1}' -f 'a','b'`, which returns `ab`.
+
 Numeric arithmetic supports signed and unsigned integers, `double`, `decimal`, and `bigint`. Small integer operands promote to `int`; signed/unsigned combinations select a compatible numeric type. Fixed-width integer overflow promotes the result to `double`; decimal overflow raises an error. Exact fixed-width integer division keeps the integer type, while fractional integer division produces `double`. BigInteger division remains integral, and mixed BigInteger operations can truncate fractional operands; operand order matters when Decimal is involved:
 
 ```powershell
@@ -123,6 +125,16 @@ Collection left-hand values are also processed element-by-element for `-replace`
 @('abc','bcd') -replace 'b','x'
 @('a b','c d') -split ' '
 'a--b' -split '-'   # preserves the empty middle field
+```
+
+Unary `-split` trims each input string and splits it on runs of whitespace.
+
+The optional count after the delimiter limits the number of fields **per input string**. A positive limit counts from the left, a negative limit counts from the right, and zero splits at every match. The delimiter can be a regular expression, a literal with `SimpleMatch`, or a script block that tests the current character in `$_`.
+
+```powershell
+'key=a=b' -split '=',2                    # 'key', 'a=b'
+'archive.2026.zip' -split '.',-2,'SimpleMatch'  # 'archive.2026', 'zip'
+'a:b/c' -split { $_ -in ':','/' }         # 'a', 'b', 'c'
 ```
 
 Ternary expressions evaluate only the selected branch, matching PowerShell's normal conditional behavior:
@@ -763,6 +775,15 @@ Compound assignment and increment/decrement use the same browser-safe operator s
 
 Compound assignment and increment/decrement capture the target once, so receiver, computed member-name, and index expressions are not repeated during the write. For ordinary index assignment (`$Items[$Index] = ...`), the right-hand side runs before the collection and index expressions; ordinary member assignment captures the receiver and member name before the right-hand side. With `??=`, a non-null target skips the right-hand side but still runs the setter, so assignment restrictions still apply.
 
+A compound assignment can use a command, pipeline, or control statement as its right operand. Assignments in a chain pass the assigned value from right to left. In this example, `$bonus` receives the output of the `if` statement before `+=` adds it to the total.
+
+```powershell
+$numbers = @(10, 20)
+$total = 10
+$total += $bonus = if ($numbers.Count -gt 1) { 2 } else { 0 }
+"Bonus $bonus, total $total"  # Bonus 2, total 12
+```
+
 ## Splatting
 
 The browser-safe splatting subset includes:
@@ -781,6 +802,8 @@ PSWasm accepts common script/function metadata attributes such as `[CmdletBindin
 ## Control Flow and Functions
 
 Conditionals, loops, switch matching, functions, and script blocks are supported in the browser-safe subset.
+
+Another statement can start on the same line after a completed control statement or function declaration. For example, `if ($true) { 1 } 2` emits both values. With `$v = if ($true) { 1 } 2`, the assignment captures only `1`, and the following statement emits `2`.
 
 <details>
 <summary>Control flow, function, and script-block examples</summary>
