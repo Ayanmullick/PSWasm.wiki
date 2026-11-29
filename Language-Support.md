@@ -650,7 +650,7 @@ Line continuation within a single parenthesized pipeline is supported; `(Write-O
 
 ## Hashtables
 
-Hashtable literals support bareword, quoted, variable, and parenthesized expression keys:
+Simple key names such as `Name` can be written without quotes in a hashtable literal. Quote names containing punctuation, for example `'Content-Type'`, and group binary expressions used as keys, such as `(1 + 2)`. Inside `[...]`, use a quoted string or another expression, such as `$Map['Name']` or `$Map[$Key]`.
 
 <details>
 <summary>Hashtable and object literal examples</summary>
@@ -686,6 +686,8 @@ Both dictionary literals compare string keys without regard to case and preserve
 
 <details>
 <summary>Ordered positions, typed keys, and enumeration</summary>
+
+When a variable supplies a list of keys, a null key is skipped. A missing string key and a key with a stored null value each retain a null slot. For example, with `$keys = 'a', $null, 'missing', 'b'`, `@{a=1; b=$null}[$keys]` returns three slots.
 
 ```powershell
 $NumberKey = 4
@@ -793,11 +795,21 @@ The browser-safe splatting subset includes:
 * multiple splatted objects in one command
 * explicit named parameters overriding splatted hashtable values
 * forwarding script-function parameters with `@PSBoundParameters`
-* forwarding unbound positional arguments with `@args`
+* forwarding unbound named and positional arguments with `@args`
 
-For script functions, explicit named parameters override matching splatted values regardless of argument order. Duplicate bindings of a declared parameter from separate hashtable splats raise an error unless an explicit named argument overrides that parameter. Array splats supply positional values; strings such as `'-Name'` inside an array remain values rather than becoming parameter names.
+For script functions, explicit named parameters override matching splatted values regardless of argument order. Duplicate bindings of a declared parameter from separate hashtable splats raise an error unless an explicit named argument overrides that parameter. An ordinary string such as `'-Name'` inside an array is a positional value. A function can forward an unbound named parameter through `@args`, including through a shallow copy of that array.
 
-PSWasm accepts common script/function metadata attributes such as `[CmdletBinding()]` and `[OutputType(...)]` before `param(...)` blocks, but treats them as browser-safe authoring metadata rather than enforcing advanced-function behavior. DSC resources and native command splatting behavior are outside the browser-safe scope.
+```powershell
+function Show-Setting($Name, $Value) { "$Name=$Value" }
+function Relay { Show-Setting @args }
+
+Relay -Value 6 -Name 'forwarded'  # forwarded=6
+Relay '-Value' 6                  # -Value=6
+```
+
+A splatted string supplies one character per positional argument. Put the string in a one-element array, such as `$items = ,$text`, to pass the whole string. A scalar number, a custom object, or an explicit null supplies one positional argument. An empty array supplies none.
+
+`[CmdletBinding()]` enables the supported advanced-function binding rules. `[OutputType(...)]` describes the intended output type. DSC resources and native command splatting are outside the browser-safe scope. See [[Pipeline Functions|Language-Support#pipeline-functions]] for per-record binding.
 
 ## Control Flow and Functions
 
@@ -863,7 +875,7 @@ $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Nam
 
 </details>
 
-Plain `switch` uses exact, case-insensitive matching. Use `-Wildcard` for patterns, `-Regex` for regular expressions, or `-CaseSensitive` to distinguish letter case. If several matching modes are supplied, the last `-Exact`, `-Wildcard`, or `-Regex` wins. The current input is available as `$_` and `$PSItem` while patterns and action blocks run.
+Plain `switch` uses exact, case-insensitive matching. Use `-Wildcard` for patterns, `-Regex` for regular expressions, or `-CaseSensitive` to distinguish letter case. If several matching modes are supplied, the last `-Exact`, `-Wildcard`, or `-Regex` wins. The current input is available as `$_` and `$PSItem` while patterns and action blocks run. A script block used as a switch condition runs in a child scope of the active script or function. For example, `switch (1, 2, 3) { { $_ -gt 1 } { $_ } }` outputs `2` and `3`. Assignments to local variables inside the condition stay in that child scope.
 
 ### Function Scope
 
@@ -895,7 +907,7 @@ As in native PowerShell, `Get-Command` discovery can list an ancestor's private 
 
 ### Parameter Declarations
 
-Simple `param(...)` blocks support variable-name parameters, `[Alias(...)]` name binding, common metadata attributes such as `[Parameter(...)]` and `[ValidateSet(...)]`, simple type literals such as `[string]`, and default expressions in scripts, script blocks, and function bodies. Primitive parameter types use the browser-safe cast allowlist above, including `[switch]` parameters as boolean switch values. Simple literal `[ValidateSet(...)]` values are enforced case-insensitively. Other metadata attributes are accepted as authoring-compatible metadata; PSWasm does not enforce mandatory binding or advanced validation attributes in this browser-safe subset. Dynamic parameters are not included yet.
+`param(...)` blocks support types such as `[string]` and `[switch]`, default expressions, parameter aliases, and case-insensitive literal `[ValidateSet(...)]` checks. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist. Mandatory enforcement, parameter sets, and dynamic parameters are outside the supported subset.
 
 Parameter declarations must be separated by commas. Newlines and comments can separate types, attributes, names, and default expressions, but do not replace the comma between parameters. Duplicate parameter names are rejected case-insensitively, and malformed declarations are rejected before any script statements run.
 
@@ -985,7 +997,7 @@ Dot invocation retains ordinary assignments, bound parameter variables, and func
 Get-Name # browser: the parameter and function remain available
 ```
 
-In an ordinary function or a script block invoked with `&` or `.`, `$input` is a consumable enumerator. Iteration, string expansion, a `[string]` cast, or `-join` consumes its remaining items. Capture it once as an array when it needs to be reused:
+In a basic function or basic script block invoked with `&` or `.`, `$input` is a consumable enumerator. Iteration, string expansion, a `[string]` cast, or `-join` consumes its remaining items. Capture it once as an array when it needs to be reused:
 
 ```powershell
 function Show-Input {
@@ -1003,7 +1015,7 @@ The enumerator also supports `MoveNext()`, `Current`, and `Reset()`. Joining an 
 <details>
 <summary>Return output, captures, and cleanup</summary>
 
-`return` emits its operand's success output and exits the current script, function, or invoked script block; earlier output remains. A direct command or pipeline streams its output, while parentheses capture the operand before returning it. A return inside a pipeline callback exits that callback invocation.
+`return` emits its operand's success output and exits the current script, function body, or invoked script block. Earlier output remains. A direct command or pipeline streams its output, while parentheses capture the operand before returning it. Inside a named `begin`, `process`, or `end` block, or a pipeline callback, a return exits that block invocation.
 
 ```powershell
 function Get-Values {
@@ -1042,6 +1054,40 @@ Get-Default # 1, 2, body
 
 [Open the playground and select lesson 5](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
 <!-- /pswasm-codepen:05-functions-control-flow -->
+
+### Pipeline Functions
+
+Use `begin` to initialize state, `process` to handle each incoming record, and `end` to emit a result once the input is exhausted. Each block shares the function's invocation scope. In this example, the binder takes the `Value` property from each object and supplies it as an integer.
+
+```powershell
+function Measure-Reading {
+    param([Parameter(ValueFromPipelineByPropertyName)][int]$Value)
+
+    begin { $total = 0 }
+    process {
+        $total += $Value
+        "Reading $Value"
+    }
+    end { "Total $total" }
+}
+
+[pscustomobject]@{ Value = 3 }, [pscustomobject]@{ Value = 5 } | Measure-Reading
+```
+
+The output is `Reading 3`, `Reading 5`, then `Total 8`. The same lifecycle applies to script blocks invoked with `&` or `.`.
+
+<details>
+<summary>Pipeline binding, empty input, and early exit</summary>
+
+* `[Parameter(ValueFromPipeline)]` binds the entire record. `[Parameter(ValueFromPipelineByPropertyName)]` matches a property against the parameter name or a declared alias. An explicitly supplied parameter keeps its value. Binding tries whole-record and property matches with compatible types before trying the same matches with conversion.
+* Inside `process`, `$_` and `$PSItem` refer to the current record. A direct call runs `process` once with no input. An empty upstream pipeline skips `process`. Piping an explicit `$null` supplies one record, subject to parameter binding.
+* `$input` in a basic function is a consumable enumerator. Advanced functions, enabled by `[CmdletBinding()]` or a parameter's `[Parameter(...)]` attribute, expose reusable input in each phase. A function with a `process` block receives the current record there. With an `end` block alone, or an ordinary body, the function can read all accepted records together.
+* An input record that cannot bind to any eligible parameter of an advanced function produces a binding error. By default later records can still bind. Use `-ErrorAction Stop` to terminate on the error.
+* A `return` exits the current block invocation. A downstream command such as `Select-Object -First 1` can stop the producer before its `end` block runs.
+
+The supported lifecycle covers `begin`, `process`, and `end`. The `clean` and `dynamicparam` blocks are outside this subset.
+
+</details>
 
 ## Error Handling
 

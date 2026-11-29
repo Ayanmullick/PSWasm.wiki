@@ -24,6 +24,7 @@ The first runtime supports:
 * `foreach`, `while`, and `for` loops with browser-safe iteration guards
 * `switch` with exact, wildcard, regex, default, `break`, and `continue` behavior
 * browser-safe script functions with positional arguments, simple named parameters, `$args`, and `$input`; declarations and calls support `local:`, `script:`, `global:`, and `private:` qualifiers as described under [[Function Scope|Language-Support#function-scope]]
+* [[Pipeline Functions|Language-Support#pipeline-functions]] with `begin`, `process`, and `end` blocks and parameter binding by value or property name
 * `&` invocation of script blocks and registered command/function names, plus `.` invocation of script blocks/functions in the current scope
 * `return` with expressions, commands, and pipelines, plus `break` and `continue`
 * `try` / `catch` / `finally` and `throw`, including original-error rethrows
@@ -55,7 +56,7 @@ The browser-safe automatic variable subset includes:
 
 `$?` is read-only execution status, separate from `$Error` history. Pipeline chains use it for `&&` / `||`; successful recovery can restore `True` while errors remain retained. String expansion supports `$?` / `${?}` and preserves escaped dollar markers. See [[Execution Status|Language-Support#execution-status]] for captures and callback boundaries.
 
-In ordinary functions and script blocks invoked with `&` or `.`, `$input` is a consumable enumerator; use `$Items = @($input)` once when input must be reused. `ForEach-Object` process callbacks and `Where-Object` filters instead receive a reusable one-item `$input` array, with the item also available as `$_` / `$PSItem`. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for parameter and scope differences.
+In basic functions and command-invoked script blocks, `$input` is a consumable enumerator. Capture `$Items = @($input)` once to reuse the items. Advanced functions expose reusable input for each phase. `ForEach-Object` process callbacks and `Where-Object` filters receive a reusable one-item array, with the current item available as `$_` or `$PSItem`. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]].
 
 Dot invocation retains ordinary variables, bound parameters, and function definitions while restoring invocation automatic variables on exit. Return handling preserves the distinction between interrupted scalar and array captures, rejects returns leaving `finally`, and keeps parameter-default returns local to default evaluation. See [[Control Flow and Functions|Language-Support#control-flow-and-functions]] for examples and invocation limits.
 
@@ -101,7 +102,7 @@ Built-in item-processing commands such as `ForEach-Object`, `Where-Object`, and 
 
 Combining `-First` and `-Last` returns the head and remaining tail without duplicating their overlap. `-Skip` skips from the beginning when `-First` is positive; with `-Last` alone or `-First 0`, it skips from the end. See [[Browser Commands|Browser-Commands#object-pipeline-commands]] for examples.
 
-This is a browser-safe pipeline subset. Custom C# commands retain their collected-input invocation contract; see [[Architecture and Direction|Architecture-and-Direction#custom-command-output]]. It does not provide the complete desktop PowerShell command processor or advanced-function lifecycle.
+Script functions can stream output per record. Custom C# commands registered through the host receive their collected input in one invocation. See [[Architecture and Direction|Architecture-and-Direction#custom-command-output]]. The supported function lifecycle covers `begin`, `process`, and `end`. Dynamic parameters and `clean` blocks are outside its scope.
 
 ## Browser-Safe .NET Allowlist
 
