@@ -25,12 +25,12 @@ Named flavor intent:
 
 | Flavor | DOM | Web HTTP | Crypto/Text Helpers | Azure Auth | Raw Size | Expected Transfer Size | Use When |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
-| `core` | off | off | off | off | 4.11 MiB | 1.30 MiB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
-| `web` | on | on | off | off | 4.50 MiB | 1.44 MiB | The page needs DOM interaction, browser storage binding, and browser HTTP commands. |
-| `AzAuth` | on | on | on | on | 4.54 MiB | 1.45 MiB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, user-delegated Entra tokens, and authenticated Azure REST calls. |
-| `full` | on | on | on | on | 4.54 MiB | 1.45 MiB | Same current full browser host behavior. |
+| `core` | off | off | off | off | 4.28 MiB | 1.36 MiB | The page only needs parser/runtime/basic commands and object-to-HTML formatting. |
+| `web` | on | on | off | off | 4.67 MiB | 1.49 MiB | The page needs DOM interaction, browser storage binding, and browser HTTP commands. |
+| `AzAuth` | on | on | on | on | 4.71 MiB | 1.51 MiB | The page needs DOM interaction, browser HTTP commands, browser-safe signing helpers, user-delegated Entra tokens, and authenticated Azure REST calls. |
+| `full` | on | on | on | on | 4.71 MiB | 1.51 MiB | Same current full browser host behavior. |
 
-Sizes are CI Release-build measurements from the **2026-10-28** [Build, Scan, and Deploy Pages build](https://github.com/Ayanmullick/PSWasm/actions/runs/40775567313/job/123123858544#step:9:1), step **Publish hosted browser flavors**, for commit `4fc9056` with .NET SDK `10.0.403`. Values are expressed in MiB (1 MiB = 1,048,576 bytes).
+Sizes are CI Release-build measurements from the **2026-11-30** [Build, Scan, and Deploy Pages build](https://github.com/Ayanmullick/PSWasm/actions/runs/46442308402/job/141930342112#step:9:1), step **Publish hosted browser flavors**, for commit `e588b84` with .NET SDK `10.0.404`. Values are expressed in MiB (1 MiB = 1,048,576 bytes).
 
 Expected transfer size uses each file's Brotli (`.br`) size when available, otherwise gzip (`.gz`), otherwise its uncompressed size; it is an estimate, not observed browser traffic. Treat these sizes as guidance, not a fixed contract. Exact sizes can move when the .NET browser runtime, SDK, trimming behavior, or rooted framework assets change.
 
@@ -115,7 +115,7 @@ That produces this host-ready shape:
       _framework/
 ```
 
-The unversioned flavor folders are convenient aliases. Versioned folders are better for production pages that should not silently move to a newer runtime.
+The unversioned flavor folders serve the current build. The Pages workflow creates a fresh site on each deployment. A versioned folder exists there only while it is included in the deployed artifact.
 
 For raw `dotnet publish` use:
 
@@ -219,10 +219,10 @@ When PSWasm is hosted separately, import the selected flavor directly:
 <script type="module" src="https://ayanmullick.github.io/PSWasm/web/app.js"></script>
 ```
 
-For stable production consumption, use a versioned path when one is published:
+To pin a build, keep a copy of the published flavor at a versioned URL you control. For example, a site that keeps the `web` flavor under `/pswasm/v0.1.0/` can import it as follows.
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>
+<script type="module" src="/pswasm/v0.1.0/web/app.js"></script>
 ```
 
 Each hosted `app.js` must be served beside its own matching `_framework/**` folder. Do not mix `app.js` from one flavor or version with `_framework/**` assets from another flavor or version.

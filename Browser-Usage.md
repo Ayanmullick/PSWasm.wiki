@@ -63,10 +63,10 @@ Static pages can import a hosted trimmed runtime flavor when they do not want to
 <script type="module" src="https://ayanmullick.github.io/PSWasm/web/app.js"></script>
 ```
 
-For stable production consumption, prefer a versioned path when one is published:
+For a production page that needs a fixed version, copy the published flavor into a versioned directory on your own site. For example, if you serve version `v0.1.0` under `/pswasm/`, use this loader.
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>
+<script type="module" src="/pswasm/v0.1.0/web/app.js"></script>
 ```
 
 Use `AzAuth` when the page needs DOM interaction, `Invoke-WebRequest`, browser-safe crypto helpers, and user-delegated Entra access tokens:

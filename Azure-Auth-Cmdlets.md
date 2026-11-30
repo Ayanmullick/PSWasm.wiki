@@ -103,10 +103,10 @@ Use the hosted Azure-auth flavor when a static page needs DOM interaction, `Invo
 <script type="module" src="https://ayanmullick.github.io/PSWasm/AzAuth/app.js"></script>
 ```
 
-For stable production consumption, use a versioned path when one is published:
+To pin the Azure-auth runtime, serve the published `AzAuth` flavor from a versioned directory on your site. This example assumes you placed it under `/pswasm/v0.1.0/`.
 
 ```html
-<script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/AzAuth/app.js"></script>
+<script type="module" src="/pswasm/v0.1.0/AzAuth/app.js"></script>
 ```
 
 The loader and `_framework/**` assets are flavor-specific. Do not mix `app.js` from one flavor or version with framework assets from another.

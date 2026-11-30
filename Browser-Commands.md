@@ -6,7 +6,7 @@ The default/full browser host includes all commands listed here. Trimmed browser
 
 ## Command Discovery
 
-`Get-Command` lists the commands available in the current browser runtime. The `gcm` alias is also registered.
+`Get-Command` lists the commands available in the current browser runtime. Its records contain the command name and a `CommandType` of `BrowserCommand`. The `gcm` alias is also registered.
 
 ## Variable Commands
 
@@ -101,7 +101,24 @@ The browser-safe `Write-*` command set includes:
 * `Write-Verbose`
 * `Write-Warning`
 
-`Write-Output` emits success-stream output and enumerates collections one level; use `-NoEnumerate` to emit a collection as one record. `Write-Host` writes visible information-stream output, which is not part of an assignment's success-output capture. The other streams render as tagged browser output, such as `[Warning] message`, until a richer DOM stream UI is added.
+`Write-Output` emits success-stream output and enumerates collections one level. Use `-NoEnumerate` to emit a collection as one record. By default, `Write-Host` displays a message on the information stream. Other visible diagnostics render with a stream label, such as `[Warning] message`.
+
+To process a diagnostic in the pipeline, merge its stream into the success stream. For example, the following command reads the message from a warning record:
+
+```powershell
+Write-Warning 'Check this value' 3>&1 | ForEach-Object { $_.Message }
+```
+
+Use `2>&1` for errors, `3>&1` for warnings, `4>&1` for verbose messages, `5>&1` for debug messages, `6>&1` for information, or `*>&1` for all five. A merge applies to the pipeline stage where it appears.
+
+To discard success output, use `>$null` or pipe the values to `Out-Null`. For example, `'item-42' -match '\d+' | Out-Null` discards the Boolean result and leaves `42` in `$Matches[0]`. A stream number selects just that stream. In this example the caller sees the error message once, when the script reads it from the error history.
+
+```powershell
+Write-Error 'Optional lookup failed' 2>$null
+$Error[0].Exception.Message
+```
+
+Use `*>$null` to discard all six redirectable streams. Progress remains visible. Both `>` and `>>` accept the literal, unquoted `$null` destination. The browser runtime rejects filenames and computed destinations during parsing.
 
 The browser loader colors stream output by default:
 
@@ -136,6 +153,7 @@ The browser-safe object pipeline command set includes:
 * `Get-Command`
 * `Group-Object`
 * `Measure-Object`
+* `Out-Null`
 * `Out-String`
 * `Select-Object`
 * `Select-String`

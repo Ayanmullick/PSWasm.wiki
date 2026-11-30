@@ -272,7 +272,7 @@ For browser-safe user-delegated Entra auth:
 <script type="module" src="https://ayanmullick.github.io/PSWasm/AzAuth/app.js"></script>
 ```
 
-Manual Pages workflow runs can set `hosted_version`, for example `v0.1.0`, to publish a stable versioned loader:
+Setting `hosted_version` to `v0.1.0` on a manual Pages run includes the following URL in that deployment. An ordinary push replaces the site and omits that folder. To keep a pinned build available, retain the matching flavor assets on your own host.
 
 ```html
 <script type="module" src="https://ayanmullick.github.io/PSWasm/v0.1.0/web/app.js"></script>

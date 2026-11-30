@@ -516,7 +516,16 @@ The browser-safe regular expression subset uses the .NET regex engine and includ
 * `switch -Regex` and `switch -Regex -CaseSensitive`
 * `Select-String` / `sls` with `-Pattern`, `-InputObject`, `-CaseSensitive`, `-NotMatch`, and `-AllMatches`
 
-PSWasm does not expose the static `[regex]` type, file-backed `Select-String`, full `MatchInfo` formatting, or every .NET regex option yet.
+`-replace` accepts a replacement string or a script block. The block runs once per match with the current `Match` in `$_`. You can read its text, position, and capture groups. The block's output becomes literal replacement text.
+
+```powershell
+'Order #17, item #4' -replace '#(?<id>\d+)', { "ID-$($_.Groups['id'].Value)" }
+# Order ID-17, item ID-4
+```
+
+The block runs in the enclosing scope. Changes to a counter or lookup table persist across matches. A prebuilt pattern such as `[regex]::new('item', 'IgnoreCase')` retains its own matching options when used with `-replace` or `-match`. For `-split`, a predicate block can read local variables and functions from its enclosing scope.
+
+The regex interop surface includes pattern construction, match and capture properties, and `Match.Result()`. File-backed `Select-String` and full desktop `MatchInfo` formatting remain outside the browser subset.
 
 ## Expandable Strings
 
@@ -560,6 +569,8 @@ Write-Output "pre"post        # two arguments: pre, post
 Write-Output 1+2              # literal text: 1+2
 Write-Output (1+2)            # evaluated number: 3
 ```
+
+A bare `--` ends named-parameter parsing for the current command. For example, `Write-Output -- -NoEnumerate` outputs the text `-NoEnumerate`. Expressions still evaluate, and splatted variables still expand. After the marker, `-Count:42` supplies two positional arguments, the string `-Count:` and the number `42`. Quote `'--'` to pass the marker itself as data.
 
 </details>
 
@@ -633,7 +644,7 @@ $(Write-Output ' padded '; Write-Output 'ignored')[0].Trim()
 
 </details>
 
-Parenthesized commands and `$()` capture success-stream output as an expression value using the same zero/one/many rules above. Warning, error, information, verbose, and debug records remain separate from the captured value. `Write-Host` produces information-stream output, so it is not captured as success output.
+Parenthesized commands and `$()` capture success-stream output as an expression value using the same zero/one/many rules above. Warning, error, information, verbose, and debug records stay on their own streams by default. To capture one, merge it into the success stream. For example, `$warning = Write-Warning 'Check this value' 3>&1` stores a warning record whose message is available as `$warning.Message`. Use `6>&1` to capture information from `Write-Host`. See [[Write commands and streams|Browser-Commands#write-commands-and-streams]].
 
 Ordinary expression output and `Write-Output` enumerate collections one level at a time. Strings, hashtables, and custom objects remain single values. `Write-Output -NoEnumerate` preserves a collection as one pipeline record:
 
