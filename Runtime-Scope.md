@@ -23,7 +23,7 @@ The first runtime supports:
 * `if` / `elseif` / `else`
 * `foreach`, `while`, and `for` loops with browser-safe iteration guards
 * `switch` with exact, wildcard, regex, default, `break`, and `continue` behavior
-* browser-safe script functions with positional arguments, simple named parameters, `$args`, and `$input`; declarations and calls support `local:`, `script:`, `global:`, and `private:` qualifiers as described under [[Function Scope|Language-Support#function-scope]]
+* script functions with named arguments, explicit or implicit positions, and remaining-argument collection as described under [[Parameter Declarations|Language-Support#parameter-declarations]]. Basic functions expose extra arguments through `$args`. Declarations and calls support the qualifiers listed under [[Function Scope|Language-Support#function-scope]].
 * [[Pipeline Functions|Language-Support#pipeline-functions]] with `begin`, `process`, and `end` blocks and parameter binding by value or property name
 * `&` invocation of script blocks and registered command/function names, plus `.` invocation of script blocks/functions in the current scope
 * `return` with expressions, commands, and pipelines, plus `break` and `continue`
@@ -50,6 +50,7 @@ The browser-safe automatic variable subset includes:
 * constants and status: `$true`, `$false`, `$null`, `$?`
 * error and matching state: `$Error`, `$StackTrace`, `$Matches`
 * current pipeline and function state: `$_`, `$PSItem`, `$args`, `$input`, `$PSBoundParameters`
+* loop enumerators `$foreach` and `$switch`, described under [[Control Flow and Functions|Language-Support#control-flow-and-functions]]
 * culture and runtime identity: `$PSCulture`, `$PSUICulture`, `$PSEdition`, `$PSVersionTable`, `$Host`, `$ShellId`
 * virtual browser locations: `$PWD`, `$HOME`, `$PSHOME`, `$PSCommandPath`, `$PSScriptRoot`
 * browser-safe platform/runtime flags: `$IsCoreCLR`, `$IsLinux`, `$IsMacOS`, `$IsWindows`, `$EnabledExperimentalFeatures`, `$NestedPromptLevel`, `$PSDebugContext`

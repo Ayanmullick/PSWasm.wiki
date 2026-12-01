@@ -62,6 +62,15 @@ $Repeated -is [int[]]      # True; repetition preserves the array element type
 
 Range and format operators bind more tightly than addition. For example, `1..3 + 1` appends an element and produces `1, 2, 3, 1`. Write `1..(3 + 1)` to extend the range to 4. Commas can supply format arguments directly, as in `'{0}{1}' -f 'a','b'`, which returns `ab`.
 
+The `..` operator includes both endpoints. Two `[char]` values or single-character nondigit strings produce characters in UTF-16 order. Numeric endpoints and digit strings produce `Int32` values. A direct range feeding a pipeline, `foreach`, or `switch` can stop early. Assigning or parenthesizing the range creates the whole array.
+
+```powershell
+('c'..'a') -join ','            # c,b,a
+('1'..'3')[0] -is [int]         # True
+([char]'1'..[char]'3')[0] -is [char]  # True
+1..2147483647 | Select-Object -First 2  # 1, 2
+```
+
 Numeric arithmetic supports signed and unsigned integers, `double`, `decimal`, and `bigint`. Small integer operands promote to `int`; signed/unsigned combinations select a compatible numeric type. Fixed-width integer overflow promotes the result to `double`; decimal overflow raises an error. Exact fixed-width integer division keeps the integer type, while fractional integer division produces `double`. BigInteger division remains integral, and mixed BigInteger operations can truncate fractional operands; operand order matters when Decimal is involved:
 
 ```powershell
@@ -109,6 +118,8 @@ Scalar comparisons also respect operand order: strings compare as text, while nu
 $null -eq ''               # False
 $null -eq 0                # False
 ```
+
+With a character on the left, equality ignores case for a single character or one-character string unless you use `-ceq`. Ordering compares UTF-16 code units, including for `-lt`. An integer on the right represents a code unit. For example, `[char]'A' -eq 'a'`, `[char]'A' -lt 'a'`, and `[char]'A' -eq 65` all return true. Filtering a range preserves the character type of matching elements.
 
 When the left side is a collection, comparison, wildcard, and regex match operators return the matching collection elements instead of a Boolean, following PowerShell's normal filtering behavior:
 
@@ -491,7 +502,9 @@ The initial typed assignment returns its converted value. Grouped parallel assig
 
 Scalar Boolean constraints on dynamic variables and parameter binding reject strings, null, and arrays; numeric values can bind to `bool`. Explicit `[bool]` casts and statically typed local assignments use PowerShell truthiness instead. Use explicit conversion when that distinction matters.
 
-This support uses the existing browser-safe type allowlist; it does not enable arbitrary .NET types or `[void]` variables. Exact native optimizer errors for cast-parenthesized variable targets and typed automatic/reserved variable slots remain fidelity gaps.
+The parser checks a type constraint applied directly to a fixed local automatic variable, including inside an unused function. For example, `[object[]]$args = 'a','b'` is valid, and `[int]$_ = 2` is a parse error. With stacked constraints, the type nearest the variable must match its fixed type. Variable declarations use the browser-safe type allowlist and exclude `[void]`.
+
+When a cast surrounds a parenthesized variable, the assignment result and the stored value can have different types. For example, inside a function with an initialized `[string]$text = '3'`, `$result = ([int]($text) += 2)` returns the integer `5` and stores the string `'5'`. If the local slot is reserved but still uninitialized, the statement reports `VariableNotWritableRare`. A surrounding `try` can catch it. Without a handler, ordinary execution resumes at the next statement under the default error preference.
 
 </details>
 
@@ -584,6 +597,19 @@ Expansion proceeds left to right, including `$?` and `${?}`. A backtick before `
 
 ## Authoring Syntax
 
+A line beginning with `|` or `||` can continue the preceding pipeline or chain. Comment-only lines may intervene. A blank line ends the statement, so a leading `|` or `||` after it is a parse error. Place `&&` at the end of the preceding line when continuing a success condition.
+
+```powershell
+'red','blue'
+    | ForEach-Object { $_.ToUpperInvariant() }
+
+Write-Error 'missing' 2>$null
+    || Write-Output 'fallback'
+
+Write-Output 'first' &&
+    Write-Output 'second'
+```
+
 Line comments, region comments, block comments, backtick line continuation, and implicit line continuation after PowerShell continuation tokens are supported as authoring syntax. Block comments can follow simple member names and unquoted hashtable keys. They may separate a member from a following index or member operator, but a method's opening `(` must immediately follow its name. They can also follow type and attribute names, including before array or generic type brackets; a comment cannot join two parts of a type name. Block comments end at the first `#>`; they do not nest:
 
 <details>
@@ -660,6 +686,15 @@ $result                               # 42; host text was not captured
 Line continuation within a single parenthesized pipeline is supported; `(Write-Output 'a'; Write-Output 'b')` is a parse error. This is browser-safe command execution and does not add native process invocation.
 
 ## Hashtables
+
+When a key has a property name, dot access reads the key. Use `.psbase` for the dictionary's own `Count`, `Keys`, `Values`, and other allowlisted properties and methods. The view also works on ordered dictionaries and reflects later mutations. The name `psbase` itself is reserved on reads. Use `$Map['psbase']` for a key with that spelling.
+
+```powershell
+$Map = [ordered]@{ Count = 70; Keys = 'shadow' }
+$Map.Count                  # 70
+$Map.psbase.Count           # 2
+$Map.psbase.Keys -join ','  # Count,Keys
+```
 
 Simple key names such as `Name` can be written without quotes in a hashtable literal. Quote names containing punctuation, for example `'Content-Type'`, and group binary expressions used as keys, such as `(1 + 2)`. Inside `[...]`, use a quoted string or another expression, such as `$Map['Name']` or `$Map[$Key]`.
 
@@ -826,6 +861,19 @@ A splatted string supplies one character per positional argument. Put the string
 
 Conditionals, loops, switch matching, functions, and script blocks are supported in the browser-safe subset.
 
+Use `:name` before `foreach`, `for`, `while`, `do`, or `switch` to mark a target. `continue name` advances that target and `break name` exits it. Names match case-insensitively. A variable or parenthesized expression can supply the target name. Without a name, control goes to the nearest enclosing loop or switch. A named transfer runs intervening `finally` blocks. An unmatched transfer ends the current script invocation.
+
+```powershell
+:rows foreach ($Row in 1..3) {
+    foreach ($Column in 'a'..'c') {
+        if ($Column -eq [char]'b') { continue rows }
+        "$Row$Column"
+    }
+} # 1a, 2a, 3a
+```
+
+Inside `foreach`, `$foreach` is the active enumerator. Inside `switch`, `$switch` is the active input enumerator and `$_` is the item being matched. `.Current` reads the cursor and `.MoveNext()` advances it, consuming an item the loop would otherwise visit. Nested loops restore the enclosing cursor on exit.
+
 Another statement can start on the same line after a completed control statement or function declaration. For example, `if ($true) { 1 } 2` emits both values. With `$v = if ($true) { 1 } 2`, the assignment captures only `1`, and the following statement emits `2`.
 
 <details>
@@ -918,7 +966,19 @@ As in native PowerShell, `Get-Command` discovery can list an ancestor's private 
 
 ### Parameter Declarations
 
-`param(...)` blocks support types such as `[string]` and `[switch]`, default expressions, parameter aliases, and case-insensitive literal `[ValidateSet(...)]` checks. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist. Mandatory enforcement, parameter sets, and dynamic parameters are outside the supported subset.
+`param(...)` blocks support types such as `[string]` and `[switch]`, default expressions, parameter aliases, and case-insensitive literal `[ValidateSet(...)]` checks. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist. Mandatory enforcement, full parameter-set selection, and dynamic parameters are outside the supported subset.
+
+`[CmdletBinding(PositionalBinding=$false)]` disables implicit positions. Parameters with an explicit `Position` still bind in position order. A parameter marked `ValueFromRemainingArguments` collects arguments left over after named and positional binding. Supplying the collector by name binds it explicitly. Any further arguments must bind to another parameter.
+
+```powershell
+function Read-Fields {
+    [CmdletBinding(PositionalBinding=$false)]
+    param($Name, [Parameter(ValueFromRemainingArguments)][string[]]$Fields)
+    "$Name/$($Fields -join ',')"
+}
+Read-Fields a b                 # /a,b
+Read-Fields -Name header a b    # header/a,b
+```
 
 Parameter declarations must be separated by commas. Newlines and comments can separate types, attributes, names, and default expressions, but do not replace the comma between parameters. Duplicate parameter names are rejected case-insensitively, and malformed declarations are rejected before any script statements run.
 
@@ -948,7 +1008,9 @@ Supported attributes can appear before or after type constraints without removin
 
 </details>
 
-Named script-function calls accept declared aliases and unambiguous parameter-name prefixes. Switches do not consume positional arguments: `-Flag Ada` turns the switch on and leaves `Ada` for the next positional parameter. Use `-Flag:$false` to pass an explicit false switch value. Repeated explicit bindings of the same parameter and ambiguous prefixes raise errors.
+Named script-function calls accept declared aliases and unambiguous parameter-name prefixes. Passing `-Flag Ada` turns the switch on and leaves `Ada` for positional binding. Use `-Flag:$false` to pass an explicit false value. A switch declared with an explicit `Position` can also accept a positional Boolean. Repeated explicit bindings of the same parameter and ambiguous prefixes raise errors.
+
+A `[switch]` parameter retains its `SwitchParameter` type when forwarded through `@PSBoundParameters`. Read `$Flag.IsPresent` or call `$Flag.ToBool()` for its Boolean value. Both an omitted switch with no default and `-Flag:$false` have a false value. `$PSBoundParameters.ContainsKey('Flag')` distinguishes the explicitly supplied argument. `[switch]::Present` gives an enabled switch. `[switch[]]` preserves the element type, and `ConvertTo-Json -Compress` emits `{"IsPresent":false}` for a false switch.
 
 <details>
 <summary>Function switches, aliases, splats, and bound parameters</summary>
@@ -974,7 +1036,7 @@ Show-Binding -Name explicit @Options # False|explicit|bound=2
 
 Built-in switches also preserve positional arguments and honor explicit false values, for example `Get-Variable -ValueOnly Name` and `Sort-Object -Descending:$false Length`.
 
-The browser-safe call operator `&` invokes a script block or the name of a registered browser command or script function. Script blocks and functions share named, alias, unambiguous prefix, switch, and splat binding. They expose supplied parameters through `$PSBoundParameters`, remaining arguments through `$args`, and piped values through `$input`.
+The browser-safe call operator `&` invokes a script block or the name of a registered browser command or script function. Script blocks and functions share named, alias, unambiguous prefix, switch, and splat binding. They expose supplied parameters through `$PSBoundParameters` and piped values through `$input`. Basic functions expose extra arguments through `$args`. Advanced functions reject unbound arguments unless a remaining-arguments parameter collects them.
 
 Ordinary function calls and `&` use a child scope: local variable assignments and function definitions are restored on return or error. Output and other streams flow back to the caller. The dot invocation operator `.` runs a script block or script function in the current scope instead. Both operators are language syntax, so they are not listed by `Get-Command`.
 

@@ -150,6 +150,33 @@ pwsh -NoProfile -File ./tests/BrowserFlavorSmoke/Test-Publishing.ps1
 
 These verify output containment, source/destination overlap, and link handling around package replacement. Evidence stays under `.WorkDir/TestResults/Publishing/`.
 
+### Native PowerShell LTS parity
+
+Use the latest PowerShell LTS servicing release as the reference. Select its exact version from the PowerShell support lifecycle, then start that version with `pwsh -NoProfile`. Build the managed Release verifier and publish BrowserHost from the same checkout. [PowerShell support lifecycle](https://learn.microsoft.com/powershell/scripting/install/powershell-support-lifecycle)
+
+From the repository root, set `$ltsVersion` to the selected version. The script checks the running `pwsh` version and returns the expected native results, the managed assembly hash, and any managed mismatches.
+
+```powershell
+$assembly = './.WorkDir/build/bin/PowerShell.Wasm-d1w1c1a1/release/PowerShell.Wasm.dll'
+$report = ./tests/LanguageParity/Measure-LanguageParity.ps1 -ReferenceVersion $ltsVersion -RuntimeAssembly $assembly
+$run = New-Item -ItemType Directory -Force -Path (Join-Path './.WorkDir/TestResults/Language' ([guid]::NewGuid().ToString('N')))
+$report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $run.FullName 'native.json') -Encoding utf8
+if ($report.managed.failures.Count) { throw ($report.managed.failures | ConvertTo-Json -Depth 8) }
+```
+
+Stage `native.json` and `tests/LanguageParity/compare-browser.mjs` alongside the freshly published loader and `_framework/` assets in an isolated test site. Serve it on loopback, open a page in that directory, and run this in the browser console.
+
+```javascript
+const { executePowerShellResult, createPowerShellSession } = await import('./app.js')
+const { compareBrowserParity } = await import('./compare-browser.mjs')
+const native = await (await fetch('./native.json')).json()
+const result = await compareBrowserParity(native, executePowerShellResult, createPowerShellSession)
+if (result.failures.length) throw new Error(JSON.stringify(result.failures))
+console.log(result)
+```
+
+Keep the browser result with the native report and the identity of the published package. Each script runs in a fresh session. The comparison checks stream, text, and order for valid scripts. For invalid source it verifies that parsing rejects the script before the first assignment executes. Add new edge cases to `tests/LanguageParity/Cases.ps1` so all three engines run the same source. [Language parity harness](https://github.com/Ayanmullick/PSWasm/tree/main/tests/LanguageParity)
+
 <a name="browser-dom-smoke-through-the-integrated-browser"></a>
 
 ### Browser DOM Smoke
