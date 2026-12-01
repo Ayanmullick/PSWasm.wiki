@@ -103,6 +103,8 @@ The browser-safe `Write-*` command set includes:
 
 `Write-Output` emits success-stream output and enumerates collections one level. Use `-NoEnumerate` to emit a collection as one record. By default, `Write-Host` displays a message on the information stream. Other visible diagnostics render with a stream label, such as `[Warning] message`.
 
+Use `Write-Host -Separator '|' 3,4` to display one message containing `3|4`. Piping `1,2 | Write-Host` displays one message per pipeline record. `Write-Information $null` retains null message data when captured with `6>&1` or `-InformationVariable`.
+
 To process a diagnostic in the pipeline, merge its stream into the success stream. For example, the following command reads the message from a warning record:
 
 ```powershell

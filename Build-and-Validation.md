@@ -152,7 +152,7 @@ These verify output containment, source/destination overlap, and link handling a
 
 ### Native PowerShell LTS parity
 
-Use the latest PowerShell LTS servicing release as the reference. Select its exact version from the PowerShell support lifecycle, then start that version with `pwsh -NoProfile`. Build the managed Release verifier and publish BrowserHost from the same checkout. [PowerShell support lifecycle](https://learn.microsoft.com/powershell/scripting/install/powershell-support-lifecycle)
+Use the latest PowerShell LTS servicing release as the reference. Identify the LTS series in the lifecycle table and its exact patch in the PowerShell releases. Start that version with `pwsh -NoProfile`. Build the managed Release verifier and publish BrowserHost from the same checkout. [PowerShell lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/powershell) · [PowerShell releases](https://github.com/PowerShell/PowerShell/releases)
 
 From the repository root, set `$ltsVersion` to the selected version. The script checks the running `pwsh` version and returns the expected native results, the managed assembly hash, and any managed mismatches.
 
@@ -175,7 +175,7 @@ if (result.failures.length) throw new Error(JSON.stringify(result.failures))
 console.log(result)
 ```
 
-Keep the browser result with the native report and the identity of the published package. Each script runs in a fresh session. The comparison checks stream, text, and order for valid scripts. For invalid source it verifies that parsing rejects the script before the first assignment executes. Add new edge cases to `tests/LanguageParity/Cases.ps1` so all three engines run the same source. [Language parity harness](https://github.com/Ayanmullick/PSWasm/tree/main/tests/LanguageParity)
+Keep the browser result with the native report and the identity of the published package. Each native script runs at the root of a fresh runspace. The comparison checks visible records in order. A marker distinguishes malformed scripts that never start from runtime errors that abort after execution begins. Add new edge cases to `tests/LanguageParity/Cases.ps1` so all three engines run the same source. [Language parity harness](https://github.com/Ayanmullick/PSWasm/tree/main/tests/LanguageParity)
 
 <a name="browser-dom-smoke-through-the-integrated-browser"></a>
 

@@ -921,11 +921,12 @@ Add-Prefix -Text 'browser'
 
 function Add-Suffix {
     param(
-        [Parameter(Mandatory)][string]$Text = 'browser',
+        [Parameter(Mandatory)][string]$Text,
         [ValidateSet('Dev','Prod')]$Environment = 'Dev'
     )
     "$Text-$Environment"
 }
+Add-Suffix -Text 'browser'
 
 $script = { param([string]$Name = 'default', [string]$Suffix = 'fallback') "$Name-$Suffix; extra=$($args.Count)" }
 & $script 'a' 'b'
@@ -966,9 +967,15 @@ As in native PowerShell, `Get-Command` discovery can list an ancestor's private 
 
 ### Parameter Declarations
 
-`param(...)` blocks support types such as `[string]` and `[switch]`, default expressions, parameter aliases, and case-insensitive literal `[ValidateSet(...)]` checks. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist. Mandatory enforcement, full parameter-set selection, and dynamic parameters are outside the supported subset.
+`param(...)` blocks support typed parameters, default expressions, aliases, and case-insensitive literal `[ValidateSet(...)]` checks. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist.
+
+Use `[Parameter(Mandatory)]` to require an argument. A missing required argument raises `MissingMandatoryParameter` before defaults or the function body run. A browser session cannot prompt for the value. A mandatory `[string]` rejects an empty string unless it declares `[AllowEmptyString()]`. Typed collections can opt in to an empty collection with `[AllowEmptyCollection()]`. Validation uses the value after parameter type conversion.
+
+Use static parameter sets to offer alternate inputs such as a page number or a page title. An argument name, alias, splat, or positional value can select a set. Mutually exclusive named arguments raise `AmbiguousParameterSet`. Specify `[CmdletBinding(DefaultParameterSetName='ByNumber')]` to choose a default. Inside the function, `$PSCmdlet.ParameterSetName` reports the selected set. Pipeline binding can select a different set for each record. The browser exposes this property through a read-only view. Dynamic parameters and the desktop cmdlet host APIs remain outside the supported surface.
 
 `[CmdletBinding(PositionalBinding=$false)]` disables implicit positions. Parameters with an explicit `Position` still bind in position order. A parameter marked `ValueFromRemainingArguments` collects arguments left over after named and positional binding. Supplying the collector by name binds it explicitly. Any further arguments must bind to another parameter.
+
+Named arguments bind before positional arguments. If two unbound parameters in the same parameter set claim the same position, a positional argument at that position raises `AmbiguousPositionalParameterNoName` before the function body runs. Naming either parameter allows the other to take that position. Invalid input passed to an advanced function by name, by position, or in a splat raises the same parameter conversion error.
 
 ```powershell
 function Read-Fields {
@@ -1163,6 +1170,12 @@ The supported lifecycle covers `begin`, `process`, and `end`. The `clean` and `d
 </details>
 
 ## Error Handling
+
+Errors such as integer division by zero, a failed primitive cast, a method call on null, or an out-of-range array write end the current statement. Under the default error preference, the error appears on the error stream and execution resumes at the next statement. A failed assignment preserves the prior value. Read `$?` immediately to observe failure. The arithmetic error remains in `$Error` with `SilentlyContinue` or `Ignore`. A surrounding `try` can catch it, and `Stop` can terminate the invocation.
+
+For example, `'{1}' -f 'row'` produces `FormatError` because the format references an argument that was never supplied. An invalid wildcard such as `'row' -like '['` produces a catchable `WildcardPatternException`. An invalid pattern in `switch -Regex` records `InvalidRegularExpression` and ends the switch before its default clause runs.
+
+Errors binding the command line of an advanced function obey the caller's preference. Once the function has bound its command line, a bad pipeline record obeys the function's `-ErrorAction`. With `SilentlyContinue`, later valid records still reach `process`. For an unknown command, PSWasm records `CommandNotFoundException` and identifies the missing name in the browser command registry. The runtime resolves only registered commands and script functions.
 
 The `try` / `catch` / `finally` support follows the browser-safe subset of PowerShell terminating error handling. Typed `catch` clauses select handlers by exception type; an untyped `catch` provides a fallback. Unmatched errors propagate after `finally` runs. Caught errors are available as `$_` / `$PSItem` with fields such as `Message`, `Exception`, and `FullyQualifiedErrorId`.
 
