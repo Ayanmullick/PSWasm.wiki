@@ -34,11 +34,11 @@ Inline PowerShell blocks share one PSWasm runtime session by default. Variables,
 <details>
 <summary>View lesson 1 preview: Hello, PSWasm</summary>
 
-[![Hello, PSWasm lesson preview](images/codepen/01-hello-pswasm.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Hello, PSWasm lesson preview](images/codepen/01-hello-pswasm.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-1)
 
 </details>
 
-[Open the playground and select lesson 1](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 1 · Hello, PSWasm in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-1).
 <!-- /pswasm-codepen:01-hello-pswasm -->
 
 ## External `.ps1` Scripts
@@ -119,11 +119,11 @@ console.log(await pswasm.executePowerShell("Write-Output 'hello'"))
 <details>
 <summary>View lesson 7 preview: Persistent Session</summary>
 
-[![Persistent Session lesson preview](images/codepen/07-persistent-session.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Persistent Session lesson preview](images/codepen/07-persistent-session.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-7)
 
 </details>
 
-[Open the playground and select lesson 7](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 7 · Persistent Session in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-7).
 <!-- /pswasm-codepen:07-persistent-session -->
 
 ## Cache Busting

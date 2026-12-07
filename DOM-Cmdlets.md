@@ -129,11 +129,11 @@ The page still imports PSWasm with a normal module script:
 <details>
 <summary>View lesson 9 preview: Browser DOM Interaction</summary>
 
-[![Browser DOM Interaction lesson preview](images/codepen/09-browser-dom-interaction.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Browser DOM Interaction lesson preview](images/codepen/09-browser-dom-interaction.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-9)
 
 </details>
 
-[Open the playground and select lesson 9](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 9 · Browser DOM Interaction in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-9).
 <!-- /pswasm-codepen:09-browser-dom-interaction -->
 
 ## Browser Storage

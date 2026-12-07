@@ -186,11 +186,11 @@ Block comments containing spaces or newlines can follow an unquoted member name,
 <details>
 <summary>View lesson 2 preview: Variables, Strings &amp; Operators</summary>
 
-[![Variables, Strings & Operators lesson preview](images/codepen/02-variables-strings-operators.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Variables, Strings & Operators lesson preview](images/codepen/02-variables-strings-operators.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-2)
 
 </details>
 
-[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 2 · Variables, Strings & Operators in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-2).
 <!-- /pswasm-codepen:02-variables-strings-operators -->
 
 ### Wildcard Matching
@@ -266,11 +266,11 @@ if (@($false,$false)) { 'true' } else { 'false' }
 <details>
 <summary>View lesson 3 preview: Collections &amp; Hashtables</summary>
 
-[![Collections & Hashtables lesson preview](images/codepen/03-collections-hashtables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Collections & Hashtables lesson preview](images/codepen/03-collections-hashtables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-3)
 
 </details>
 
-[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 3 · Collections & Hashtables in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-3).
 <!-- /pswasm-codepen:03-collections-hashtables -->
 
 ## Collection Member Access
@@ -355,11 +355,11 @@ A null predicate is supported for positional selection in the non-default modes:
 <details>
 <summary>View lesson 12 preview: Collection Methods</summary>
 
-[![Collection Methods lesson preview](images/codepen/12-collection-methods.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Collection Methods lesson preview](images/codepen/12-collection-methods.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-12)
 
 </details>
 
-[Open the playground and select lesson 12](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 12 · Collection Methods in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-12).
 <!-- /pswasm-codepen:12-collection-methods -->
 
 ## Indexing and Slices
@@ -460,11 +460,11 @@ Braces delimit names such as `${local:Display Name}` and `${Count}`. They also d
 <details>
 <summary>View lesson 11 preview: Variable Scopes</summary>
 
-[![Variable Scopes lesson preview](images/codepen/11-variable-scopes.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Variable Scopes lesson preview](images/codepen/11-variable-scopes.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-11)
 
 </details>
 
-[Open the playground and select lesson 11](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 11 · Variable Scopes in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-11).
 <!-- /pswasm-codepen:11-variable-scopes -->
 
 ## Typed Variables
@@ -512,11 +512,11 @@ When a cast surrounds a parenthesized variable, the assignment result and the st
 <details>
 <summary>View lesson 10 preview: Typed Variables</summary>
 
-[![Typed Variables lesson preview](images/codepen/10-typed-variables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Typed Variables lesson preview](images/codepen/10-typed-variables.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-10)
 
 </details>
 
-[Open the playground and select lesson 10](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 10 · Typed Variables in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-10).
 <!-- /pswasm-codepen:10-typed-variables -->
 
 ## Regular Expressions
@@ -592,7 +592,7 @@ Subexpression output is captured from the success stream and joined with `$OFS`,
 Expansion proceeds left to right, including `$?` and `${?}`. A backtick before `$` keeps the following variable or `$()` marker literal in double-quoted strings and expandable here-strings; single-quoted strings and here-strings stay literal. For example, ``"literal=`$Name; actual=$Name"`` expands only the second reference.
 
 <!-- pswasm-codepen:02-variables-strings-operators-strings -->
-[Open the playground and select lesson 2](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 2 · Variables, Strings & Operators in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-2).
 <!-- /pswasm-codepen:02-variables-strings-operators-strings -->
 
 ## Authoring Syntax
@@ -764,7 +764,7 @@ $Map.('#' + 'client-id')
 ```
 
 <!-- pswasm-codepen:03-collections-hashtables-hashtables -->
-[Open the playground and select lesson 3](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 3 · Collections & Hashtables in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-3).
 <!-- /pswasm-codepen:03-collections-hashtables-hashtables -->
 
 ## Member and Index Assignment
@@ -1128,11 +1128,11 @@ Get-Default # 1, 2, body
 <details>
 <summary>View lesson 5 preview: Functions &amp; Control Flow</summary>
 
-[![Functions & Control Flow lesson preview](images/codepen/05-functions-control-flow.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Functions & Control Flow lesson preview](images/codepen/05-functions-control-flow.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-5)
 
 </details>
 
-[Open the playground and select lesson 5](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 5 · Functions & Control Flow in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-5).
 <!-- /pswasm-codepen:05-functions-control-flow -->
 
 ### Pipeline Functions
@@ -1230,11 +1230,11 @@ try {
 <details>
 <summary>View lesson 13 preview: Catch, Cleanup &amp; Rethrow</summary>
 
-[![Catch, Cleanup & Rethrow lesson preview](images/codepen/13-error-handling.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![Catch, Cleanup & Rethrow lesson preview](images/codepen/13-error-handling.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-13)
 
 </details>
 
-[Open the playground and select lesson 13](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 13 · Catch, Cleanup & Rethrow in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-13).
 <!-- /pswasm-codepen:13-error-handling -->
 
 ### Execution Status
@@ -1366,9 +1366,9 @@ csv,8' | ConvertFrom-Csv | Select-Object -ExpandProperty Name
 <details>
 <summary>View lesson 6 preview: JSON &amp; CSV Data</summary>
 
-[![JSON & CSV Data lesson preview](images/codepen/06-json-csv-data.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true)
+[![JSON & CSV Data lesson preview](images/codepen/06-json-csv-data.png)](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-6)
 
 </details>
 
-[Open the playground and select lesson 6](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true).
+[Open lesson 6 · JSON & CSV Data in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-6).
 <!-- /pswasm-codepen:06-json-csv-data -->
