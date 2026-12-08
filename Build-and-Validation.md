@@ -154,17 +154,17 @@ These verify output containment, source/destination overlap, and link handling a
 
 Use the latest PowerShell LTS servicing release as the reference. Identify the LTS series in the lifecycle table and its exact patch in the PowerShell releases. Start that version with `pwsh -NoProfile`. Build the managed Release verifier and publish BrowserHost from the same checkout. [PowerShell lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/powershell) · [PowerShell releases](https://github.com/PowerShell/PowerShell/releases)
 
-From the repository root, set `$ltsVersion` to the selected version. The script checks the running `pwsh` version and returns the expected native results, the managed assembly hash, and any managed mismatches.
+The local comparison harness lives in the Git-ignored `.WorkDir/tests/LanguageParity/` directory. On a checkout with the harness, run the following commands from the repository root. Set `$ltsVersion` to the selected version. The script checks the running `pwsh` version and records the native results, the managed assembly hash, and any managed mismatches.
 
 ```powershell
 $assembly = './.WorkDir/build/bin/PowerShell.Wasm-d1w1c1a1/release/PowerShell.Wasm.dll'
-$report = ./tests/LanguageParity/Measure-LanguageParity.ps1 -ReferenceVersion $ltsVersion -RuntimeAssembly $assembly
+$report = ./.WorkDir/tests/LanguageParity/Measure-LanguageParity.ps1 -ReferenceVersion $ltsVersion -RuntimeAssembly $assembly
 $run = New-Item -ItemType Directory -Force -Path (Join-Path './.WorkDir/TestResults/Language' ([guid]::NewGuid().ToString('N')))
 $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $run.FullName 'native.json') -Encoding utf8
 if ($report.managed.failures.Count) { throw ($report.managed.failures | ConvertTo-Json -Depth 8) }
 ```
 
-Stage `native.json` and `tests/LanguageParity/compare-browser.mjs` alongside the freshly published loader and `_framework/` assets in an isolated test site. Serve it on loopback, open a page in that directory, and run this in the browser console.
+Stage `native.json` and `.WorkDir/tests/LanguageParity/compare-browser.mjs` alongside the freshly published loader and `_framework/` assets in an isolated test site. Serve it on loopback, open a page in that directory, and run this in the browser console.
 
 ```javascript
 const { executePowerShellResult, createPowerShellSession } = await import('./app.js')
@@ -175,7 +175,9 @@ if (result.failures.length) throw new Error(JSON.stringify(result.failures))
 console.log(result)
 ```
 
-Keep the browser result with the native report and the identity of the published package. Each native script runs at the root of a fresh runspace. The comparison checks visible records in order. A marker distinguishes malformed scripts that never start from runtime errors that abort after execution begins. Add new edge cases to `tests/LanguageParity/Cases.ps1` so all three engines run the same source. [Language parity harness](https://github.com/Ayanmullick/PSWasm/tree/main/tests/LanguageParity)
+Keep the browser result with the native report and the identity of the published package. Each native script runs at the root of a fresh runspace. The comparison checks visible records in order. A marker distinguishes malformed scripts that never start from runtime errors that abort after execution begins. Add new edge cases to the local harness so all three engines run the same source.
+
+Preserve raw records when an observation depends on the host. Windows and WebAssembly can use different line endings in generated diagnostics. For download progress, verify the initial count, increasing byte counts and their percentages, the final count, and the returned content. The browser and native HTTP transports can report different intermediate chunk sizes for the same response.
 
 <a name="browser-dom-smoke-through-the-integrated-browser"></a>
 
