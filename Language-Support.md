@@ -488,7 +488,7 @@ Ordinary reassignment, compound assignment, and `Set-Variable` apply the existin
 
 `Clear-Variable` retains the constraint and converts null to the type's default where permitted: `int` becomes zero, `string` becomes empty, and an array becomes null. `Remove-Variable` removes the variable and its constraint. Subsequent untyped assignment can then hold another type.
 
-Functions and `&` use child scopes; their local declarations do not constrain caller variables. An ordinary child-scope assignment can shadow a caller's typed variable without inheriting its constraint. Dot invocation and pipeline callbacks use their existing scope. Parameter values undergo supported type conversion and literal `ValidateSet` checks when bound; later constraints depend on the target and invocation kind. See [[Variable Scope|Language-Support#variable-scope]] and [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for qualified parameters and restoration. A cast on a member or index assignment converts that write without installing a persistent property constraint.
+Functions and `&` use child scopes. An ordinary child-scope assignment can shadow a caller's typed variable without inheriting its constraint. Dot invocation and pipeline callbacks use their existing scope. Binding converts a supplied parameter value and applies its validation attributes before the function body runs. Whether later writes retain those constraints depends on the target variable and how the function or script block was invoked. See [[Variable Scope|Language-Support#variable-scope]] and [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for qualified parameters and restoration. A cast on a member or index assignment converts that write without installing a persistent property constraint.
 
 Assignment-expression output follows PowerShell's distinction between dynamic variables and statically typed function/scriptblock locals:
 
@@ -967,7 +967,27 @@ As in native PowerShell, `Get-Command` discovery can list an ancestor's private 
 
 ### Parameter Declarations
 
-`param(...)` blocks support typed parameters, default expressions, aliases, and case-insensitive literal `[ValidateSet(...)]` checks. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist.
+`param(...)` blocks support typed parameters, default expressions, aliases, and validation attributes. Use `[Parameter(ValueFromPipeline)]` or `[Parameter(ValueFromPipelineByPropertyName)]` to bind incoming records. Primitive types follow the browser-safe cast allowlist.
+
+```powershell
+function Read-Score {
+    [CmdletBinding()]
+    param([ValidateRange(0,100)][int]$Score)
+    "Accepted $Score"
+}
+$inputValues = @{Score='75'}
+Read-Score @inputValues                 # Accepted 75
+try { Read-Score -Score 101 } catch { $_.FullyQualifiedErrorId }
+# ParameterArgumentValidationError,Read-Score
+```
+
+Range limits are inclusive. A numeric range validates each element of a typed array. Use `[ValidateCount(1,5)]` to check the number of items in the collection, `[ValidateLength(2,20)]` to check individual string lengths, or `[ValidatePattern('^[A-Z]+$')]` to check their text. Patterns ignore case by default. `[ValidateSet('Dev','Prod',IgnoreCase=$false)]` requests case-sensitive membership.
+
+`[ValidateNotNull()]` accepts an empty string. `[ValidateNotNullOrEmpty()]` rejects empty strings and collections, and `[ValidateNotNullOrWhiteSpace()]` also rejects strings made entirely of whitespace. A caller can catch validation errors and inspect their error ID. An invalid pipeline record can emit an error while later valid records continue into the function's `process` block.
+
+Use `[ValidateScript({ $_ -ge 0 -and $_ % 2 -eq 0 })]` for a rule expressed in PowerShell. Each element is available as `$_` in a child scope. The success output of the predicate determines whether the argument passes. A thrown error is available through the binding exception. Values assigned to a constrained local variable are also validated. For example, assigning `101` to `[ValidateRange(0,100)][int]$Score` leaves its previous value in place.
+
+Validation scripts run under the same browser command and .NET allowlists as the rest of the page. Provider-backed drive checks and trusted-data validation are unavailable in this host. Unknown validation attributes raise an error when binding the function.
 
 Use `[Parameter(Mandatory)]` to require an argument. A missing required argument raises `MissingMandatoryParameter` before defaults or the function body run. A browser session cannot prompt for the value. A mandatory `[string]` rejects an empty string unless it declares `[AllowEmptyString()]`. Typed collections can opt in to an empty collection with `[AllowEmptyCollection()]`. Validation uses the value after parameter type conversion.
 

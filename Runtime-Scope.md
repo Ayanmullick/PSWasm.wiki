@@ -87,7 +87,7 @@ The browser-safe common parameter subset includes:
 * append capture syntax such as `-OutVariable +captured`
 * accepted no-op parameters for browser commands that do not use them yet: `-OutBuffer`, `-WhatIf`, `-Confirm`
 
-`-OutVariable` / `-ov` collects success records as they are emitted, so downstream commands can observe the growing capture. Append syntax reuses an existing mutable capture collection.
+`-OutVariable` / `-ov` collects success records as they are emitted, so downstream commands can observe the growing capture. A new capture uses an `ArrayList`. With `-OutVariable +captured`, an existing mutable list is reused. If the variable has a validation attribute, capture setup checks its initial contents. A failed check preserves the original value.
 
 `-PipelineVariable` / `-pv` holds the command's most recently emitted success record while the pipeline is running and is cleared when the pipeline finishes. It follows the current command output, not an association attached permanently to each object. A collecting command such as `Sort-Object` therefore sees the last upstream value when it later emits sorted output:
 
@@ -114,7 +114,7 @@ The browser-safe .NET type/member subset includes:
 * `[Math]::Abs(...)`, `[Math]::Ceiling(...)`, `[Math]::Floor(...)`, `[Math]::Round(...)`, `[Math]::Truncate(...)`, `[Math]::Sqrt(...)`, `[Math]::Pow(...)`, `[Math]::Max(...)`, `[Math]::Min(...)`, `[Math]::PI`, and `[Math]::E`
 * `[DateTime]`, `[DateTimeOffset]`, and `[TimeSpan]` parse/static property helpers plus common instance properties and formatting/addition methods
 * `[TimeZoneInfo]::Utc`, `[TimeZoneInfo]::Local`, `FindSystemTimeZoneById(...)`, and browser-safe conversion helpers
-* `[System.Collections.ArrayList]` and `[System.Collections.Generic.List[T]]` for `T` values of `string`, `object`, `int`, `long`, `double`, `decimal`, `bool`, `byte`, and `datetime`
+* `[System.Collections.ArrayList]` and `[System.Collections.Generic.List[T]]` for `T` values of `string`, `object`, `int`, `long`, `double`, `decimal`, `bool`, `byte`, and `datetime`. Use `[System.Collections.ArrayList]::new()` for an empty list, `::new(10)` to reserve capacity, or `::new(@('one','two'))` to copy a collection. Read the reserved space through `.Capacity` and the number of items through `.Count`.
 * `[System.Collections.Hashtable]` and `[System.Collections.Specialized.OrderedDictionary]` with zero-argument/capacity constructors, allowlisted dictionary mutations, and explicit key/value enumeration; see [[Hashtables|Language-Support#hashtables]] for literal comparers and indexing
 * `New-Object` construction for the same allowlisted collection/date/time types
 * `[Convert]::FromBase64String(...)` and `[Convert]::ToBase64String(...)`
@@ -123,7 +123,7 @@ The browser-safe .NET type/member subset includes:
 * `[Uri]::EscapeDataString(...)`, `[Uri]::UnescapeDataString(...)`, and the `[System.Uri]` equivalents
 * string instance methods `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, `.Trim()`, and `.Substring(...)`
 
-Dictionary and primitive `GetType()` results expose a limited `Name` / `FullName` description. This does not grant reflection access. PSWasm does not expose unrestricted .NET type lookup, constructor binding, instance creation with `New-Object`, parser APIs such as `[System.Management.Automation.Language.Parser]::ParseInput(...)`, or desktop/server APIs.
+Dictionary and primitive `GetType()` results expose a limited `Name` / `FullName` description. `New-Object` constructs only types supported by the browser runtime, such as the collection in the example below. Unrestricted .NET type lookup, constructor binding, reflection, parser APIs such as `[System.Management.Automation.Language.Parser]::ParseInput(...)`, and desktop/server APIs are outside the supported scope.
 
 Parser APIs remain intentionally outside this allowlist. They return the full PowerShell engine AST/token/error model and require `[ref]` output parameters in common usage. PSWasm has its own browser-safe parser/runtime profile, so exposing the desktop `System.Management.Automation.Language.Parser` surface would be misleading until there is a deliberate compatibility layer.
 

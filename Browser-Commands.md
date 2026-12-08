@@ -164,6 +164,8 @@ The browser-safe object pipeline command set includes:
 
 The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` are also registered.
 
+`ConvertTo-Json -Depth` accepts integers from `0` through `100` and defaults to `2`. The root is at depth `0`. A nested array or object beyond the limit becomes a string and produces one warning per command. For example, `ConvertTo-Json -InputObject @{ Values = @(1,2) } -Depth 0 -Compress` emits a warning followed by `{"Values":"1 2"}`. Use `-WarningAction SilentlyContinue` to keep the JSON output while suppressing the warning, or `-WarningAction Stop` to catch truncation before the command emits JSON.
+
 `Where-Object` supports script-block filters and the common property comparison shape, such as `Where-Object Status -eq Running`, `Where-Object Name -like 'web*'`, and truthy property filters such as `Where-Object Enabled`.
 
 `ForEach-Object` supports script-block transformations, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
@@ -171,6 +173,25 @@ The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` 
 In `ForEach-Object` process blocks and `Where-Object` filters, `$_` / `$PSItem` supplies the current item and `$input` is a reusable one-item array. A declared callback parameter does not implicitly receive pipeline input. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for defaults, calculated expressions, and intrinsic collection methods.
 
 `Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, `-Wait`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks.
+
+`-ExpandProperty` accepts a property name or wildcard pattern. Each input needs exactly one matching property. A missing or ambiguous match emits an error. A property whose value is `$null` or an empty collection emits no items. Add `-ErrorAction Stop` to catch the first expansion error.
+
+Combine `-Property` with `-ExpandProperty` to carry fields from a parent object onto each expanded child. Calculated fields run once per parent. A `[pscustomobject]` child retains these fields when accessed through the original parent. A scalar such as a string or number carries the added fields on the emitted value. If a selected field already exists on a child, `Select-Object` reports the collision and preserves the child's value.
+
+```powershell
+$order = [pscustomobject]@{ OrderId=42; Items=@([pscustomobject]@{ Name='Notebook' }) }
+$item = $order | Select-Object -Property OrderId -ExpandProperty Items
+"$($item.Name) belongs to order $($item.OrderId)"  # Notebook belongs to order 42
+```
+
+When an expanded number carries a selected property, `ConvertTo-Json` writes the number under `value`. For example, a score of `7` with `Team = 'Design'` becomes `{"value":7,"Team":"Design"}`. Expanded strings and `DateTime` values serialize as JSON strings.
+
+Use `-Unique` to keep the first occurrence of each selected value in input order. It compares strings case-sensitively by default. Add `-CaseInsensitive` to ignore case. With `-Property`, the selected fields determine uniqueness. When `-ExpandProperty` and `-Property` are combined, both the expanded value and the selected fields participate in the comparison. Selection limits apply before duplicates are removed, and unique results are emitted when selection finishes.
+
+```powershell
+'Dev', 'dev', 'Test', 'Dev' | Select-Object -Unique -CaseInsensitive  # Dev, Test
+1, 1, 2 | Select-Object -First 2 -Unique                             # 1
+```
 
 * Positive `-First` stops upstream execution after the requested number of non-null input objects. `-ExpandProperty` counts each input object once, even when its property produces zero or several output records.
 * `-Wait` consumes the entire input while preserving the selection limit. `-First 0` also consumes the input without selecting a head.
