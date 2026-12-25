@@ -195,6 +195,8 @@ Block comments containing spaces or newlines can follow an unquoted member name,
 
 ### Wildcard Matching
 
+With a scalar left operand, `-like` and `-notlike` return a Boolean. With a collection, they return matching **strings**. For example, `(@(1,2,3) -like '2')[0] + 1` yields `21` by concatenation. The same expression with `-match` yields `3` because it retains the original integer.
+
 `-like`, `-notlike`, and `switch -Wildcard` use PowerShell string patterns: `*` matches any number of characters, `?` matches one, and brackets define sets or ranges such as `[ae]` or `[a-z]`. Matching covers the entire string, including newlines. Use a backtick to escape a pattern metacharacter. Malformed brackets and reversed ranges raise errors.
 
 <details>
@@ -277,6 +279,18 @@ if (@($false,$false)) { 'true' } else { 'false' }
 
 Member access first uses the collection's own member, such as an array's `Count` or `Length`. Otherwise, it looks through the collection's items, including nested collections, for the requested property or allowlisted method.
 
+To build a table from a custom object, JSON record, or CSV row, read the stored fields through `PSObject.Properties`.
+
+```powershell
+$Row = '{"title":"Example","rank":1}' | ConvertFrom-Json
+$Fields = $Row.PSObject.Properties
+$Fields.Name -join ','         # title,rank
+$Fields['Rank'].Value          # 1
+$null -eq $Fields['missing']   # True
+```
+
+Lookup by name ignores case. The collection reads the current fields when you enumerate it or look up a name. Each result contains a snapshot of `Name` and `Value`. To update the row, assign to the row itself. This view exposes only stored data fields and provides no access to CLR metadata, arbitrary getters, or reflection.
+
 <details>
 <summary>Nested lookup, result shape, and method calls</summary>
 
@@ -323,9 +337,46 @@ A scalar type argument such as `[int]` produces a typed collection. Supported ar
 
 Member lookup, assignment, methods, and type conversion remain limited to the browser-safe allowlist. A failed item stops the operation without returning the partially collected result; earlier mutations remain applied.
 
-The member-name overload uses hashtable keys for `Hashtable` values, but actual .NET members for `OrderedDictionary` values. To read an ordered dictionary's entry, use a script block such as `.ForEach({ $_['Name'] })`.
+Use `Select-Object -ExpandProperty` with `-Property` to keep an ID attached to each expanded name. The member-name form of `.ForEach()` can read and update those fields.
 
-An actual instance method takes precedence over the intrinsic. Allowlisted generic `List<T>` values have a real `ForEach(Action<T>)` method accepting one script-block argument. It passes each item positionally to `param($Item)` or unbound `$args`; `$_` is inherited from the caller. Each invocation has a fresh child scope, discards success output, and returns void. Explicit writes to outer or script scope and mutations of shared objects remain visible to the caller.
+```powershell
+$rows = [pscustomobject]@{Name='Ada';Id=3},[pscustomobject]@{Name='Cy';Id=5}
+$names = @($rows | Select-Object -ExpandProperty Name -Property Id)
+$ids = $names.ForEach('Id')
+$names.ForEach('Id', 8)
+($ids -join ',') + ' -> ' + ($names.Id -join ',')  # 3,5 -> 8,8
+$rows.Id -join ','  # 3,5
+```
+
+Reading a missing member contributes a null entry. Reading an existing null-valued property on a custom object through the member-name overload raises `ArgumentNull`. Use `.ForEach({ $_.Id })` to return the value directly when a field may be null. Assigning a missing member raises `ForEachNonexistentMemberReference`. The error's `TargetObject` identifies the item that stopped the update.
+
+A failed conversion in `.ForEach([int])` reports `MethodArgumentConversionInvalidCastArgument` while adding the item to the result. Converting the collection to `[int[]]` instead reports `InvalidCastExceptionEnumerableToArray` for invalid element text.
+
+For a `Hashtable`, the member-name overload reads or writes a key even when `Select-Object` attaches a field with the same name. The original row shares the hashtable. Use dot access to read the attached field and index access to read the key.
+
+```powershell
+$card = [pscustomobject]@{ Id = 4; Data = @{ Id = 8; Color = 'red' } }
+$fields = @($card | Select-Object -ExpandProperty Data -Property Id)
+$fields.ForEach('Color', 'blue')
+$fields.ForEach('Id', 12)
+"Card $($fields[0].Id), data $($fields[0]['Id']), color $($card.Data.Color)"
+# Card 4, data 12, color blue
+```
+
+For an ordered dictionary, the member-name overload looks up attached fields and actual .NET members. To read an entry by key, use a script block such as `.ForEach({ $_['Name'] })`.
+
+An actual instance method takes precedence over the intrinsic. Allowlisted generic `List<T>` values have a real `ForEach(Action<T>)` method accepting one script-block argument. It passes each item positionally to `param($Item)` or unbound `$args`. The callback inherits `$_` from its caller. Each invocation has a fresh child scope, discards success output, and returns void. Explicit writes to outer or script scope and mutations of shared objects remain visible to the caller.
+
+Passing a member name to a generic list's `ForEach` raises `MethodArgumentConversionInvalidCastArgument`. Use a script block for an action, or a pipeline to collect values. A callback that throws stops processing. A typed handler can catch `[System.Management.Automation.MethodInvocationException]` and read `$_.Exception.InnerException.Message`. A failure from a method called inside the callback retains its own method error.
+
+```powershell
+$ids = [Collections.Generic.List[int]]@(1, 2)
+try { $ids.ForEach({ param($id) if ($id -eq 2) { throw 'Invalid ID' } }) }
+catch [System.Management.Automation.MethodInvocationException] { $_.Exception.InnerException.Message }
+# Invalid ID
+```
+
+A list cast from an array starts with capacity equal to its item count. Changing `Capacity` on an allowlisted list reserves space without adding items. A value below `Count` raises an error and leaves the list intact.
 
 </details>
 
@@ -344,6 +395,8 @@ Use `$Items.Where({ predicate }, 'Mode', count)`. The mode and count are optiona
 | `Split` | Two collections: selected matches and everything else. Once a positive match limit is reached, remaining items go to the second collection without further predicate calls. |
 
 Omitted or zero count means one item for `First` and `Last`, and no limit for the other modes. Negative counts and invalid modes raise errors before any predicate runs. Limits stop unnecessary callbacks and preserve unread items in a retained enumerator when the mode permits early completion.
+
+A negative count can be caught with `catch [ArgumentOutOfRangeException]`. An unknown or ambiguous mode such as `'S'` produces the `InvalidArgument` category. Use `'Sk'` for `SkipUntil` or `'Sp'` for `Split`.
 
 With a script-block predicate, results are collections even when empty or single-item. Nested input items remain intact. `Split` returns a two-element array containing the two collections.
 
@@ -391,6 +444,16 @@ Values without a positional indexer accept only a scalar `0` or `-1`, returning 
 
 ## Primitive Casts
 
+Casting an array to `[string]` joins its elements using the current `$OFS` field separator. `-as [string]` uses the same rule. An unset or null separator means one space. An empty string removes the separator. Casting to `[string[]]` converts each element separately. The default space does not set `$OFS`, so `$OFS ??= ' / '` can supply the first explicit separator.
+
+```powershell
+$Ids = '02','10','2'
+[string]$Ids                  # 02 10 2
+$OFS = '|'
+$Ids -as [string]             # 02|10|2
+([string[]]$Ids).Count        # 3
+```
+
 The browser-safe cast subset accepts common primitive type literals and primitive arrays:
 
 ```powershell
@@ -416,11 +479,31 @@ The browser-safe .NET allowlist also supports date/time and collection casts suc
 [System.Collections.Generic.List[string]]@('alpha','beta')
 ```
 
+When importing a table from JSON, keep the outer array even if it contains just one row. Casting that array to a list preserves the nested row.
+
+```powershell
+$grid = '[[1,2]]' | ConvertFrom-Json -NoEnumerate
+$rows = [Collections.Generic.List[object]]$grid
+$rows.Count           # 1
+$rows[0] -join ','    # 1,2
+```
+
 Casts and type operators are intentionally allowlisted. Arbitrary .NET construction, reflection, and desktop `System.Management.Automation.Language.Parser` APIs are outside the browser-safe scope.
 
 ## Variable Scope
 
-Unqualified reads search the current scope and then its parents; ordinary assignments write to the current scope. Functions and `&` create child scopes, while dot invocation uses the caller's scope.
+Unqualified reads search the current scope and then its parents. Ordinary assignments write to the current scope. Functions and `&` create child scopes, while dot invocation uses the caller's scope.
+
+A first compound assignment such as `$Count += 1` or `$Count ??= 1` can read a fresh local variable even when an ordinary read would find a parent value. This happens when PowerShell can determine the local assignment at parse time. A local `[int]` starts at zero. An untyped local starts at null.
+
+```powershell
+$Count = 10
+& { $Count += 1; $Count }    # 1
+& { $script:Count += 1 }
+$Count                       # 11
+```
+
+In a child scope, write `$Count = $Count + 1` to read the inherited value and store the result locally. Use `$script:Count += 1` to update the session counter. Increment expressions, dotted blocks, and commands such as `Set-Variable` and `Remove-Variable` can change how the initial value is found. Explicit scope qualifiers make the intended counter clear.
 
 <details>
 <summary>Explicit scopes, private visibility, and variable commands</summary>
@@ -466,6 +549,28 @@ Braces delimit names such as `${local:Display Name}` and `${Count}`. They also d
 
 [Open lesson 11 · Variable Scopes in CodePen](https://codepen.io/editor/ayanmullick/pen/019f76e7-bd33-7268-8024-cfbd0b365237?show=preview&presentation=true&preview=%2F%23lesson-11).
 <!-- /pswasm-codepen:11-variable-scopes -->
+
+### Variable options
+
+Use `ReadOnly` for a page setting that a script should change only deliberately. The first assignment below fails with `VariableNotWritable`. The forced update succeeds and keeps the protection.
+
+```powershell
+Set-Variable -Name PageLimit -Value 10 -Option ReadOnly -Force
+try { $PageLimit++ } catch { $_.FullyQualifiedErrorId }
+Set-Variable PageLimit 20 -Force
+"Page limit $PageLimit ($((Get-Variable PageLimit).Options))"
+```
+
+| Option | Effect |
+| --- | --- |
+| `ReadOnly` | A normal write, clear or removal fails. Use `-Force` for a deliberate change. To unlock the variable, run `Set-Variable PageLimit -Option None -Force`. |
+| `Constant` | Set this when creating a variable. Even `-Force` cannot replace, clear or remove it. |
+| `Private` | Ordinary lookups in child scopes skip the variable. Explicit scope selection still works. |
+| `AllScope` | New child scopes share the variable. Updates to that slot are visible to the parent. |
+
+Combine options with a comma, as in `-Option ReadOnly,Private`. A child can create a local variable that shadows an ordinary read-only parent variable. Use `-Scope 1` to target the parent explicitly. Read-only protection applies to the variable itself. For example, a script can still update `$rows[0].Name` in an array stored in a read-only variable.
+
+`Get-Variable` and `Set-Variable -PassThru` return a record with `Name`, `Value`, `Description` and `Options`. A saved record follows updates to the original variable and detaches on removal. The same protection and conversion rules apply to writes through its `Value` property. These options help prevent coding mistakes. They do not isolate scripts sharing the same session. A description can change independently of a read-only value.
 
 ## Typed Variables
 
@@ -525,7 +630,7 @@ The browser-safe regular expression subset uses the .NET regex engine and includ
 
 * `-match`, `-notmatch`, `-replace`, and `-split`
 * case-sensitive variants: `-cmatch`, `-cnotmatch`, `-creplace`, and `-csplit`
-* `$Matches` for numeric and named captures from `-match` and `switch -Regex`
+* `$Matches` for numeric and named captures from `-match` and `switch -Regex`. A successful scalar match sets `$Matches`. A failed match or a collection comparison leaves it unchanged. It stays unset until a match or assignment supplies a value.
 * `switch -Regex` and `switch -Regex -CaseSensitive`
 * `Select-String` / `sls` with `-Pattern`, `-InputObject`, `-CaseSensitive`, `-NotMatch`, and `-AllMatches`
 
@@ -683,6 +788,8 @@ $result = & { Write-Host 'visible'; 42 }
 $result                               # 42; host text was not captured
 ```
 
+When a preserved collection reaches the page as one output record, the runtime joins its items using the current `$OFS` separator. For example, after `$OFS = '/'`, `Write-Output -NoEnumerate @('Ada','Cy')` displays `Ada/Cy`. A following pipeline stage still receives the collection as one object.
+
 Line continuation within a single parenthesized pipeline is supported; `(Write-Output 'a'; Write-Output 'b')` is a parse error. This is browser-safe command execution and does not add native process invocation.
 
 ## Hashtables
@@ -769,6 +876,24 @@ $Map.('#' + 'client-id')
 
 ## Member and Index Assignment
 
+Reading `$rows.Name` can collect names from several records. To update a record, select it first. Assigning `$rows.Name = 'red'` to an array does not update the individual names. Assigning to an array's `Count` is also invalid. Under the default error preference both writes report `PropertyAssignmentException` and the next statement runs.
+
+```powershell
+$rows = '[{"Name":"a"},{"Name":"b"}]' | ConvertFrom-Json
+try { $rows.Count = 9 } catch { $_.CategoryInfo.Category }  # InvalidOperation
+$rows[0].Name = 'red'
+$rows.Name -join ','                                      # red,b
+```
+
+When a page stores several form selections in a single `[string[]]` element, PowerShell joins them using the current `$OFS`. A `List[string]` also applies the separator during indexed assignment. The assignment expression returns the original right-hand value.
+
+```powershell
+$OFS = ' / '
+[string[]]$Labels = @('none')
+$Labels[0] = 'red','blue'
+$Labels[0]                   # red / blue
+```
+
 Mutable browser-safe values support normal PowerShell-style member and index assignment:
 
 <details>
@@ -842,6 +967,21 @@ The browser-safe splatting subset includes:
 * explicit named parameters overriding splatted hashtable values
 * forwarding script-function parameters with `@PSBoundParameters`
 * forwarding unbound named and positional arguments with `@args`
+
+To keep an option local to a wrapper function, remove its canonical parameter name from `$PSBoundParameters` before forwarding. Its local parameter value remains available. `Remove` returns a Boolean, which you can discard with `$null =`.
+
+```powershell
+function Show-Title { param([string]$Title) $Title }
+function Send-Title {
+    param([string]$Title,[switch]$Preview)
+    $null = $PSBoundParameters.Remove('Preview')
+    Show-Title @PSBoundParameters
+    $Preview.IsPresent
+}
+Send-Title -Title 'Offers' -Preview    # Offers, then True
+```
+
+The forwarding dictionary uses case-insensitive string keys. The browser allowlist includes `ContainsKey`, `ContainsValue`, `Add`, `TryAdd`, `Remove`, `Clear` and `GetEnumerator`. Changes affect subsequent splats of that dictionary. A later pipeline record can bind a removed parameter again.
 
 For script functions, explicit named parameters override matching splatted values regardless of argument order. Duplicate bindings of a declared parameter from separate hashtable splats raise an error unless an explicit named argument overrides that parameter. An ordinary string such as `'-Name'` inside an array is a positional value. A function can forward an unbound named parameter through `@args`, including through a shallow copy of that array.
 
@@ -1057,15 +1197,49 @@ $Options = @{Flag=$false; Name='splat'}
 Show-Binding -Name explicit @Options # False|explicit|bound=2
 ```
 
-`$PSBoundParameters` contains supplied function parameters under their canonical names, including supplied false or null values. Omitted parameters and default values are excluded. Defaults are evaluated after supplied values are bound, in the same scope as the body. Unqualified variable reads can inherit caller values until a local binding exists; `$local:Name` selects only the invocation's local scope. Before the invocation's `$args`, `$input`, and `$PSBoundParameters` are finalized, defaults can also observe inherited caller values. Local assignments made by a default remain visible to the body. Dot invocation evaluates defaults in the caller's scope. `@PSBoundParameters` forwards supplied values to another function.
+`$PSBoundParameters` contains supplied function parameters under their canonical names, including supplied false or null values. Omitted parameters and default values are excluded. In an advanced function, a default expression can already read supplied arguments from this dictionary. For example, `-Verbose:$false` adds a `Verbose` entry whose switch value is false. In a simple function with no matching parameter, `-Verbose` remains in `$args`.
+
+Defaults run in the same scope as the body. Unqualified variable reads can inherit caller values until a local binding exists. Use `$local:Name` to select the invocation's local scope. Defaults in a simple function can still observe an inherited `$PSBoundParameters` before the local dictionary is set. Local assignments made by a default remain visible to the body. Dot invocation evaluates defaults in the caller's scope. Use `@PSBoundParameters` to forward supplied values.
 
 </details>
 
 Built-in switches also preserve positional arguments and honor explicit false values, for example `Get-Variable -ValueOnly Name` and `Sort-Object -Descending:$false Length`.
 
+For built-in variable and object pipeline commands, direct arguments and hashtable splats use the same parameter names and aliases. A named argument overrides the same entry in a splat. A unique prefix works, but `Select-Object -Sk` is ambiguous. Use `-Skip`, `-SkipIndex` or `-SkipLast` explicitly.
+
+A binding error can be caught before a write takes effect.
+
+```powershell
+$limit = 7
+try {
+    Set-Variable -Name limit -Value 9 -Optoin ReadOnly  # Intentional typo
+} catch {
+    $_.FullyQualifiedErrorId
+}
+$limit  # 7
+```
+
+Commands that collect remaining arguments have different rules. For example, `Write-Output -unknown` can emit the literal text `-unknown`. See [[Browser Commands|Browser-Commands]] for supported options.
+
 The browser-safe call operator `&` invokes a script block or the name of a registered browser command or script function. Script blocks and functions share named, alias, unambiguous prefix, switch, and splat binding. They expose supplied parameters through `$PSBoundParameters` and piped values through `$input`. Basic functions expose extra arguments through `$args`. Advanced functions reject unbound arguments unless a remaining-arguments parameter collects them.
 
 Ordinary function calls and `&` use a child scope: local variable assignments and function definitions are restored on return or error. Output and other streams flow back to the caller. The dot invocation operator `.` runs a script block or script function in the current scope instead. Both operators are language syntax, so they are not listed by `Get-Command`.
+
+#### Capturing a value
+
+Call `.GetNewClosure()` when a callback needs a local value after its defining function returns.
+
+```powershell
+function New-CardLabel($title) {
+    { param($name) "$title $name" }.GetNewClosure()
+}
+$label = New-CardLabel 'Selected'
+& $label 'Ada'  # Selected Ada
+```
+
+Each closure gets its own script scope. Captured variables keep their values when the caller reassigns them. A captured list or dictionary still refers to the same object, so mutations remain visible. Use `$script:` inside the closure for state that persists across calls, or `$global:` to read an explicit global. PSWasm keeps this state in the runtime session without creating a PowerShell module.
+
+You can call a script block with `&$label 'Ada'` or `$label.Invoke('Ada')`. The latter returns a collection. Use `$label.InvokeReturnAsIs('Ada')` for the single value in this example. The dot operator also accepts an adjacent variable such as `.$block`.
 
 <details>
 <summary>Call a script block or command by name</summary>
@@ -1176,13 +1350,35 @@ function Measure-Reading {
 
 The output is `Reading 3`, `Reading 5`, then `Total 8`. The same lifecycle applies to script blocks invoked with `&` or `.`.
 
+To compute a typed parameter from each input, pass a script block to a named parameter that accepts pipeline input by value or by property name. PowerShell calls this *delay binding*. In this example the function receives the integers `40` and `80`.
+
+```powershell
+function Format-ScoreRow {
+    param([Parameter(ValueFromPipeline)][int]$Score)
+    process { [pscustomobject]@{ Score = $Score; Passed = $Score -ge 60 } }
+}
+
+4, 8 | Format-ScoreRow -Score { $_ * 10 } | ConvertTo-Csv -NoTypeInformation
+```
+
+```csv
+"Score","Passed"
+"40","False"
+"80","True"
+```
+
+The block can also come from a named splat. It sees the current record in `$_` and `$PSItem`. Conversion and validation happen before `process` for that record. An empty pipeline skips the block. Untyped parameters and parameters declared as `[object]`, `[object[]]`, `[scriptblock]` or `[scriptblock[]]` receive the supplied block as a value.
+
+Return a single number for a scalar `[int]` parameter. If the block returns several values, the binding error identifies the parameter and input. Check `$_.FullyQualifiedErrorId` for `ParameterArgumentTransformationError` in a catch block. PSWasm reports its own `System.Object[]` representation in the message. Native PowerShell describes a collection of `PSObject` values and includes assembly details.
+
 <details>
 <summary>Pipeline binding, empty input, and early exit</summary>
 
-* `[Parameter(ValueFromPipeline)]` binds the entire record. `[Parameter(ValueFromPipelineByPropertyName)]` matches a property against the parameter name or a declared alias. An explicitly supplied parameter keeps its value. Binding tries whole-record and property matches with compatible types before trying the same matches with conversion.
+* `[Parameter(ValueFromPipeline)]` binds the entire record. `[Parameter(ValueFromPipelineByPropertyName)]` matches a property against the parameter name or a declared alias. An explicit argument keeps its value unless it uses delay binding. Binding tries whole-record and property matches with compatible types before trying the same matches with conversion.
 * Inside `process`, `$_` and `$PSItem` refer to the current record. A direct call runs `process` once with no input. An empty upstream pipeline skips `process`. Piping an explicit `$null` supplies one record, subject to parameter binding.
 * `$input` in a basic function is a consumable enumerator. Advanced functions, enabled by `[CmdletBinding()]` or a parameter's `[Parameter(...)]` attribute, expose reusable input in each phase. A function with a `process` block receives the current record there. With an `end` block alone, or an ordinary body, the function can read all accepted records together.
 * An input record that cannot bind to any eligible parameter of an advanced function produces a binding error. By default later records can still bind. Use `-ErrorAction Stop` to terminate on the error.
+* If conversion or validation rejects the last record, the function restores the affected pipeline parameters before `end`. A property that bound before another failed can still appear in `$PSBoundParameters`. For a summary of accepted input, collect values in `process`.
 * A `return` exits the current block invocation. A downstream command such as `Select-Object -First 1` can stop the producer before its `end` block runs.
 
 The supported lifecycle covers `begin`, `process`, and `end`. The `clean` and `dynamicparam` blocks are outside this subset.
@@ -1190,6 +1386,18 @@ The supported lifecycle covers `begin`, `process`, and `end`. The `clean` and `d
 </details>
 
 ## Error Handling
+
+Use the error ID and category to decide how a page responds. For example, `try { [int]'bad' } catch { $_.CategoryInfo.Category }` returns `InvalidArgument`. Incrementing a string such as `'03'` raises `OperatorRequiresNumber` in category `InvalidOperation`. Convert input with `[int]` before incrementing. The error record is also available through `$Error[0]` or a merged error stream.
+
+Inside `catch`, `"$_"` and `$_.ToString()` return the error text. If a command supplies a more specific explanation in `$_.ErrorDetails.Message`, that text takes precedence over `$_.Exception.Message`. A typed handler can see the inner exception while `$Error[0]` keeps the original method error.
+
+```powershell
+try { [int]::Parse('1.5') }
+catch [FormatException] { "Enter a whole number. $_" }
+catch [OverflowException] { 'Enter a value in the Int32 range.' }
+```
+
+Diagnostic text can vary by host. Multiline messages use the host's line endings. Browser diagnostics for method assignments omit desktop assembly signatures. PSWasm uses an explicit list of accessible members and does not discover .NET property setters through reflection.
 
 Errors such as integer division by zero, a failed primitive cast, a method call on null, or an out-of-range array write end the current statement. Under the default error preference, the error appears on the error stream and execution resumes at the next statement. A failed assignment preserves the prior value. Read `$?` immediately to observe failure. The arithmetic error remains in `$Error` with `SilentlyContinue` or `Ignore`. A surrounding `try` can catch it, and `Stop` can terminate the invocation.
 
@@ -1328,13 +1536,15 @@ $Total # 0
 
 These examples cover variables, pipeline transformations, JSON/CSV conversion, formatting, sorting, and grouping.
 
+Pass several formatting properties as a single comma-separated array, such as `Format-Table Name,Value`. A space between the names supplies an extra positional argument and raises `PositionalParameterNotFound`. The browser renders formatted output as text.
+
 <details>
 <summary>Data conversion and pipeline examples</summary>
 
 ```powershell
 Set-Variable -Name BrowserName -Value 'PSWasm'
 Get-Variable BrowserName -ValueOnly
-Get-Variable BrowserName | Format-List Name Value
+Get-Variable BrowserName | Format-List Name,Value
 Get-Command Format-* | Select-Object -ExpandProperty Name
 
 Write-Output 'First' && Write-Output 'Second'
@@ -1372,7 +1582,7 @@ $rows.Name.ToUpperInvariant()
 '{"Name":"json","Value":7}' | ConvertFrom-Json | Select-Object -ExpandProperty Name
 'Name,Value
 csv,8' | ConvertFrom-Csv | Select-Object -ExpandProperty Name
-@(@{Name='table-one'; Value=1}, @{Name='table-two'; Value=2}) | Format-Table Name Value
+@(@{Name='table-one'; Value=1}, @{Name='table-two'; Value=2}) | Format-Table Name,Value
 @{Name='list-sample'; Value=9} | Format-List
 @(@{Name='three'; Value=3}, @{Name='one'; Value=1}, @{Name='two'; Value=2}) | Sort-Object Value
 @(@{Name='one'; Value=1}, @{Name='two'; Value=2}) | Measure-Object Value -Sum -Average

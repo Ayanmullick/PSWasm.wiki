@@ -19,9 +19,17 @@ The browser-safe variable command set includes:
 * `Remove-Variable`
 * `Set-Variable`
 
+With no value or pipeline input, `Set-Variable -Name Score` preserves an existing value and initializes a new variable to null. Use `-Value $null` for an explicit assignment. With an explicit name, one pipeline record supplies the value and several records supply an array. Without an explicit name, a record's `Name` property can select the variable. The entire record becomes its value unless you supply `-Value`.
+
 The aliases `clv`, `gv`, `rv`, and `sv` are also registered. These commands operate only on the current PSWasm runtime's in-memory session variables.
 
 Names accept wildcard sets, ranges, and backtick escapes. For example, `Get-Variable 'Row[1-3]'` matches `Row1`, `Row2`, and `Row3`. To match a literal bracket in a variable name, use a single-quoted pattern such as ``'Row`[1`]'``. With multiple names, `Remove-Variable` resolves each pattern against the variables still present.
+
+Use `-Include` and `-Exclude` to filter names before reading or changing variables. For example, `Get-Variable -Name 'Page*' -Exclude 'PageDraft*' -ValueOnly` skips draft values. To preview a change, use `Remove-Variable -Name 'Page*' -Exclude PageSize -WhatIf`. The preview leaves the variables in place.
+
+`Get-Variable` can read names from pipeline values. `Clear-Variable` and `Remove-Variable` accept records with a `Name` property. A misspelled parameter such as `Set-Variable Score 9 -Optoin ReadOnly` raises `NamedParameterNotFound` before changing the value.
+
+Use `Set-Variable -Append` with a single name to add values to a collection. An explicit array passed to `-Value` becomes one item. To append its elements individually, send them through the pipeline. Add a label with `-Description` and read it through `(Get-Variable names).Description`.
 
 All four commands support `-Scope Local`, `Script`, `Global`, `Private`, or a numeric depth (`0` for current, `1` for parent). For example, `Set-Variable -Name Count -Value 2 -Scope 1` updates the caller's variable. Use separate `-Name` and `-Scope` arguments; see [[Variable Scope|Language-Support#variable-scope]] for private visibility, inherited values, and literal names containing colons.
 
@@ -52,7 +60,7 @@ The browser-safe DOM command set includes:
 
 ```powershell
 $Dom = New-DomSession -Name Main -Target '#app'
-$Dom | Select-Object Id Name Target State
+$Dom | Select-Object Id,Name,Target,State
 Get-DomSession Main | Select-Object -ExpandProperty SessionType
 Remove-DomSession Main
 ```
@@ -81,7 +89,7 @@ Both commands intentionally share the same browser transport and browser securit
 
 `Invoke-RestMethod` returns parsed JSON for JSON responses and plain response text for non-JSON responses.
 
-`Invoke-WebRequest` reports the number of response bytes read on the progress stream. A positive content length also gives a percentage. A HEAD request can advertise a content length while returning zero bytes in `RawContentLength`. Use `-ProgressAction SilentlyContinue` to suppress progress for a request. The browser transport determines when bytes become available.
+`Invoke-WebRequest` reports the number of response bytes read on the progress stream. A positive content length also gives a percentage. A HEAD request can advertise a content length while returning zero bytes in `RawContentLength`. Use `-ProgressAction SilentlyContinue` to suppress progress for a request. The browser transport determines when bytes become available. Intermediate byte counts and percentages can differ from native PowerShell for the same file. Use the completed response and final byte count to confirm a download.
 
 Browser security still applies. Cross-origin calls require the target service to allow the page's origin with CORS headers. PSWasm does not include desktop/server features such as `-OutFile`, `-InFile`, proxy configuration, certificate options, web sessions, local cookie containers, or CORS bypasses.
 
@@ -108,6 +116,8 @@ The browser-safe `Write-*` command set includes:
 * `Write-Warning`
 
 `Write-Output` emits success-stream output and enumerates collections one level. Use `-NoEnumerate` to emit a collection as one record. By default, `Write-Host` displays a message on the information stream. Other visible diagnostics render with a stream label, such as `[Warning] message`.
+
+`Write-Progress -Activity 'Loading' -PercentComplete 50` reports progress with a default status of `Processing`. Finish with `Write-Progress -Activity 'Loading' -Completed`. A completion record can omit the activity. Use `-1` for an unknown percentage or `0` through `100` for a measured value. The browser exposes progress records without a desktop progress window.
 
 Use `Write-Host -Separator '|' 3,4` to display one message containing `3|4`. Piping `1,2 | Write-Host` displays one message per pipeline record. `Write-Information $null` retains null message data when captured with `6>&1` or `-InformationVariable`.
 
@@ -182,6 +192,7 @@ The browser-safe object pipeline command set includes:
 
 * `ConvertFrom-Json`
 * `ConvertFrom-Csv`
+* `ConvertTo-Csv`
 * `ConvertTo-Html`
 * `ConvertTo-Json`
 * `Format-List`
@@ -199,19 +210,80 @@ The browser-safe object pipeline command set includes:
 
 The aliases `ForEach`, `Group`, `Measure`, `Select`, `sls`, `Sort`, and `Where` are also registered.
 
+`ConvertFrom-Csv` reads CSV text from the pipeline or `-InputObject`. The first row supplies column names unless you pass `-Header`. A blank middle heading gets a name such as `H1` and triggers one warning when data arrives. Duplicate headings, including `Name,name`, raise an error. Use `-Delimiter` for a different separator. Keep a quoted field with embedded line breaks in a single input string.
+
+CSV values arrive as text. A failed cast in a calculated `Select-Object` field leaves that field null and processing continues with the next row. An invalid property definition, such as a label without an expression, fails before any rows are projected.
+
+```powershell
+$ratings = 'Name,Score','Ada,5','Bo,x','Cy,8' | ConvertFrom-Csv
+$ratings | Select-Object Name,@{Name='Score';Expression={[int]$_.Score}} | ConvertTo-Json -Compress
+# [{"Name":"Ada","Score":5},{"Name":"Bo","Score":null},{"Name":"Cy","Score":8}]
+```
+
+`ConvertTo-Csv` returns text records for the page. Pipe objects to the command to get one row per object, or pass one object with `-InputObject`. The first object determines the columns. Select the fields first when the property order matters.
+
+```powershell
+[pscustomobject]@{ Id = 7; Label = 'red, blue' } | ConvertTo-Csv -UseQuotes AsNeeded
+# Id,Label
+# 7,"red, blue"
+```
+
+The default delimiter is a comma. Choose another character with `-Delimiter`. Use `-UseQuotes Always` (the default), `AsNeeded`, or `Never`, or use `-QuoteFields` to quote only named columns. The two quoting options are mutually exclusive. Use `-NoHeader` to omit column names. Type information is off by default, as with `-NoTypeInformation`. Use `-IncludeTypeInformation` to add it. The page handles any file download.
+
+`ConvertTo-Json` preserves printable Unicode and escapes embedded double quotes. A JSON string can contain literal `<`, `>` and `&`. When displaying JSON on a page, use a text property such as `textContent`.
+
+Use `ConvertTo-Json -AsArray` when a page expects an array even for a single record. For example, `[pscustomobject]@{id=7} | ConvertTo-Json -AsArray -Compress` emits `[{"id":7}]`. `-EscapeHandling` accepts `Default`, `EscapeHtml` and `EscapeNonAscii`. Use `-EnumsAsStrings` for names of supported enum values. A dictionary with a non-string key produces `NonStringKeyInDictionary`.
+
 `ConvertTo-Json -Depth` accepts integers from `0` through `100` and defaults to `2`. The root is at depth `0`. A nested array or object beyond the limit becomes a string and produces one warning per command. For example, `ConvertTo-Json -InputObject @{ Values = @(1,2) } -Depth 0 -Compress` emits a warning followed by `{"Values":"1 2"}`. Use `-WarningAction SilentlyContinue` to keep the JSON output while suppressing the warning, or `-WarningAction Stop` to catch truncation before the command emits JSON.
 
 `Where-Object` supports script-block filters and the common property comparison shape, such as `Where-Object Status -eq Running`, `Where-Object Name -like 'web*'`, and truthy property filters such as `Where-Object Enabled`.
+
+Use `$Rows | Where-Object -Not Enabled` to select rows where `Enabled` is false, zero, empty, null, or missing. The string `'False'` is nonempty and therefore truthy. As in PowerShell, the presence of `-Not` selects negation even with `-Not:$false`. Omit the switch to test for a truthy value.
 
 In `Where-Object Name -like 'web[1-3]'`, the wildcard matches the **value** of `Name`. Use `-CLike` or `-CNotLike` for case-sensitive comparisons. The **property name** can also be a pattern. For example, `Where-Object 'Firs?' -eq 'Ada'` reads `First` when it is the only match. Multiple matching properties report `AmbiguousPropertyName`. A dictionary key that exactly matches the supplied text takes precedence, even if it contains a literal `*`.
 
 Wildcard property lookup covers custom-object fields, attached note properties, and the .NET properties exposed by the browser runtime, such as a string's `Length`. Property discovery on .NET objects is limited to this allowlist. See [[Wildcard matching|Language-Support#wildcard-matching]] for bracket ranges and escaping.
 
-`ForEach-Object` supports script-block transformations, `-Begin` / `-Process` / `-End`, and the common member-name shape for browser-safe property reads or allowlisted method calls, such as `ForEach-Object Name`, `ForEach-Object Trim`, and `ForEach-Object Substring 1 3`.
+`ForEach-Object` runs a script block for each input, reads a property such as `Name`, or calls an allowlisted method such as `Trim` or `Substring`. A failed method call normally reports an error and continues to the next item. Use `-ErrorAction Stop` to catch the failure, or capture errors while continuing.
+
+```powershell
+$codes = 'A123','B','C456'
+$ids = $codes | ForEach-Object Substring 1 3 -ErrorAction SilentlyContinue -ErrorVariable skipped
+"IDs $($ids -join ', '), skipped $($skipped.Count)"
+# IDs 123, 456, skipped 1
+```
+
+For multiple actions per item, specify `-Begin` and `-End` explicitly and pass the actions as an array to `-Process`. This also works with a named splat.
+
+```powershell
+$work = @({ "name=$_" }, { "chars=$($_.Length)" })
+'Ada','Bo' | ForEach-Object -Begin {} -Process $work -End { 'done' }
+# name=Ada, chars=3, name=Bo, chars=2, done
+```
+
+With only positional blocks, the first of two or more runs once at the start. With three or more, the last runs once at the end. The other blocks run in order for each item. `-RemainingScripts` supplies additional blocks. A null block reserves its position, while an empty array adds no blocks. Use `-Process $null` to run only the begin and end actions.
+
+Member names accept wildcard patterns, such as `ForEach-Object '*Title'`. A literal dictionary key takes precedence. Ambiguous matches report an error. Use the exact method name when multiple names share a prefix. See [[Runtime Scope|Runtime-Scope]] for the available .NET members.
 
 In `ForEach-Object` process blocks and `Where-Object` filters, `$_` / `$PSItem` supplies the current item and `$input` is a reusable one-item array. A declared callback parameter does not implicitly receive pipeline input. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]] for defaults, calculated expressions, and intrinsic collection methods.
 
-`Select-Object` supports simple property selection, wildcard property selection such as `Select-Object N*`, `-ExpandProperty`, `-First`, `-Last`, `-Skip`, `-Wait`, and browser-safe calculated properties with `Name` / `Label` / `N` plus `Expression` / `E` values. Calculated expressions can be property-name strings or script blocks.
+`Select-Object` accepts a comma-separated list of properties, wildcard names such as `N*`, and calculated properties. A calculated property can use `Name` or `Label` and an `Expression` containing a property name or a script block. For example, `@{L='Points'; E='Score'}` renames a column.
+
+Use `Select-Object * -ExcludeProperty Email,'Internal*'` to remove matching columns from the result. The original record still contains those fields. When exporting a fixed set of fields, list them explicitly.
+
+```powershell
+$columns = @{ Property = '*'; ExcludeProperty = 'Email' }
+$leaders = $rows | Sort-Object Score -Descending -Top 3 | Select-Object @columns
+$leaders | ConvertTo-Json -Compress
+```
+
+`-Index` and `-SkipIndex` use zero-based positions. For example, `'a','b','c' | Select-Object -Index 0,2` returns `a` and `c`. Use `-SkipIndex 0,2` to keep only `b`, or `-SkipLast 1` to drop the final record. Use each index option on its own.
+
+`-First`, `-Last`, `-Skip` and `-SkipLast` accept integers from 0 through 2,147,483,647. Invalid limits fail during binding, before the command consumes input. `-F` and `-L` work as abbreviations. Spell out `-Skip` because `-Sk` is ambiguous.
+
+Projection keeps the spelling of a matched property. A missing literal field gives a null column, while a wildcard with no matches adds no columns. Selecting the same field twice reports a duplicate. For rows built from ordered keys, use `[pscustomobject]@{ Id = 7; Name = 'Ada' }` to expose the keys as properties. Selecting from an `[ordered]` dictionary works with its collection properties.
+
+When `-ExpandProperty` returns a hashtable with extra fields, a wildcard in a later `Select-Object` first matches the hashtable keys. It checks attached fields and built-in properties only if no keys match. To keep a parent ID alongside the keys, select it explicitly. `ConvertTo-Csv` exports attached fields after the keys. A name collision can produce two columns with the same key value.
 
 `-ExpandProperty` accepts a property name or wildcard pattern. Each input needs exactly one matching property. A missing or ambiguous match emits an error. A property whose value is `$null` or an empty collection emits no items. Add `-ErrorAction Stop` to catch the first expansion error.
 
@@ -246,7 +318,63 @@ Use `-Unique` to keep the first occurrence of each selected value in input order
 
 Early selection is successful completion, not an error. It skips upstream `End` blocks and completes downstream commands; source `finally` cleanup still runs. See [[Runtime Scope|Runtime-Scope#common-parameters]] for pipeline lifecycle and custom-command limits.
 
-`Measure-Object` supports numeric `-Sum`, `-Average`, `-Minimum`, and `-Maximum`, with one property name or one script-block `-Property` expression. A script property is evaluated once per non-null input object in a child scope, using `$_` for that object. This remains a numeric subset: multiple-property measurement, text statistics, and full native nonnumeric conversion/error behavior are not implemented.
+For a collection property, `Where-Object Tags -eq 'blue'` tests the matching elements for truth and passes the original row. One matching zero is false, while two matches are true. Use `-contains` to test membership when a matching value may itself be false.
+
+Use `-Top N` or `-Bottom N` to keep the first or last N rows in sorted order. Both preserve input order for equal keys. Use `-Stable` on its own to preserve ties when returning all rows. For multiple keys, `Sort-Object @{Expression='Score'; Descending=$true},Name` sorts by score descending and then name ascending.
+
+`Sort-Object -Unique` keeps distinct strings such as `'2'` and `'02'`. Missing properties sort last in both directions. `Group-Object A,B` compares the two values separately, so two groups can have the same comma-separated display name. Use `Group-Object -NoElement` when only group names and counts are needed.
+
+`Group-Object` also accepts a calculated key as a hashtable. Use `Expression` or an abbreviation such as `e`, with a property name or script block. Grouping rejects wildcard property names and sort directions.
+
+```powershell
+'blue','red','rose' | Group-Object @{Expression='Length'} -NoElement |
+    ForEach-Object { "$($_.Name) letters, $($_.Count) labels" }
+```
+
+If a calculated key fails in `Sort-Object` or `Group-Object`, the command reports an `ExpressionEvaluation` error and uses a null key for that row. Use `-ErrorVariable` to collect the errors or `-ErrorAction Stop` to stop at the first one.
+
+To look up records by a key, use `Group-Object -AsHashTable` (alias `-AHT`). A numeric ID stays numeric. Add `-AsString` for text keys or when grouping by multiple properties. Text lookup ignores case unless you use `-CaseSensitive`.
+
+```powershell
+$events = '[{"Team":"red","Name":"Ada"},{"Team":"Blue","Name":"Bo"},{"Team":"red","Name":"Cy"}]' | ConvertFrom-Json
+$byTeam = $events | Group-Object Team -AsHashTable -AsString
+Set-Variable -Name names -Value 'Selected' -Description 'Current team'
+$byTeam['RED'].Name | Set-Variable -Name names -Append
+$names -join ' / '  # Selected / Ada / Cy
+```
+
+Text keys ignore case by default. Use `-CaseSensitive` to distinguish labels that differ only in case. When `Select-Object` expands a field and attaches another property, sorting and grouping still compare the expanded value. A numeric price keeps its numeric order and the original row ID stays available.
+
+```powershell
+$Rows = [pscustomobject]@{Id=1; Name='a'}, [pscustomobject]@{Id=2; Name='A'}
+$Labels = $Rows | Select-Object -ExpandProperty Name -Property Id
+@($Labels | Group-Object -CaseSensitive).Count   # 2
+$Labels | Sort-Object -CaseSensitive -Unique | ForEach-Object { "$($_.Id)=$_" }
+# 1=a
+# 2=A
+```
+
+The managed runtime uses invariant text comparison. WebAssembly uses the browser's `Intl.Collator` with a fixed `en-US` locale, independent of the page language. Locale-specific ordering can differ across hosts. Character keys use ordinal ordering. The `-Culture` parameter is outside this subset.
+
+For mixed numeric and text keys, the order of the input can affect grouping. For instance, `1024,'1kb' | Group-Object` puts both inputs in the same group because the first key is numeric. For predictable grouping, return a single key of a consistent type. Sorting can compare an array key by its space-separated text, while grouping can combine different arrays of the same type.
+
+When displaying multiple custom objects, including CSV rows and `Select-Object` projections, choose the column to join. PowerShell uses the empty base string for a custom object nested inside a collection during text conversion. A single record can display its fields. The browser host retains its compact output for CSV and projected rows.
+
+```powershell
+$Rows = 'Name','red','blue' | ConvertFrom-Csv
+$Rows.Name -join ', '        # red, blue
+$Rows -join ', '             # only the separator
+```
+
+`Measure-Object` accepts property names, wildcard patterns and script blocks. Use `Measure-Object Score,Bonus -AllStats` to get separate statistics for each field. Overlapping patterns count a field once per record. `-AllStats` reports the count, average, sum, maximum, minimum and sample standard deviation. Use `-StandardDeviation` for the deviation alone.
+
+A missing property contributes nothing to the count. A present null counts and contributes zero to the average. `-Minimum` and `-Maximum` also work with text. Nonnumeric data for `-Sum` or `-Average` produces a `NonNumericInputObject` error and leaves the requested sum or average null. A script block runs once per non-null input in a child scope with `$_` bound to the record.
+
+If the script block fails while converting a value, `Measure-Object` counts the resulting null. For example, `'4','bad','8' | Measure-Object -Property { [int]$_ } -Sum -Average` gives a count of 3, a sum of 12 and an average of 4. Filter invalid rows first if they should be excluded from the average.
+
+Use `-Word`, `-Line` and `-Character` for text. For example, `'Selected Ada' | Measure-Object -Word -Character -IgnoreWhiteSpace` reports two words and eleven non-whitespace characters. Run a separate command for numeric statistics such as `-Sum`.
+
+Sums and averages retain double precision, including values close to zero. Round the result when formatting it for the page.
 
 ```powershell
 1,2 | Measure-Object -Property { $_ * 2 } -Sum -Average |
@@ -254,7 +382,9 @@ Early selection is successful completion, not an error. It skips upstream `End` 
 # count=2;sum=6;average=3
 ```
 
-`ConvertTo-Html` follows the PowerShell command shape for object-to-HTML string generation. The browser-safe subset supports pipeline or `-InputObject`, `-Property`, `-Fragment`, `-Title`, `-Head`, `-Body`, `-PreContent`, and `-PostContent`; it generates table output and HTML-encodes object values. See the Microsoft command reference for the full desktop/server command surface: https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html
+`ConvertTo-Html` accepts pipeline input or `-InputObject`. Use `-Property` to select columns. The first record with matching fields sets the columns for the table. With no input, `ConvertTo-Html -Fragment` emits just `<table>` and `</table>` on separate lines.
+
+PSWasm HTML-encodes both cell values and column names so that markup in a JSON or CSV field name appears as text. Native PowerShell can emit markup in column names. The command also supports `-Title`. Supply only trusted markup to `-Head`, `-Body`, `-PreContent` and `-PostContent`. See the [PowerShell command reference](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/convertto-html).
 
 When a static page should render generated markup, keep rendering explicit:
 

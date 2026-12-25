@@ -18,7 +18,7 @@ function Write-BrowserSummary {
 
 <script type="pwsh">
 Write-BrowserSummary
-Get-DomSession Main | Select-Object Id Name Target State
+Get-DomSession Main | Select-Object Id,Name,Target,State
 Remove-DomSession Main
 </script>
 

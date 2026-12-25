@@ -12,6 +12,7 @@ The first runtime supports:
 * AST-based expression and command execution
 * variable assignment with persistent allowlisted type constraints, plus browser-safe automatic and preference variable subsets; see [[Typed Variables|Language-Support#typed-variables]]
 * explicit `local:`, `script:`, `global:`, and `private:` variable qualifiers, with named and numeric variable-command scopes; see [[Variable Scope|Language-Support#variable-scope]]
+* `ReadOnly`, `Constant`, `Private` and `AllScope` options on session variables, including forced updates and `-PassThru` records. See [[Variable options|Language-Support#variable-options]].
 * parallel variable assignment such as `$Name,$Env,$Location = 'AzReport','Dev','NorthCentralUS'`
 * arrays with comma literals, `@(...)`, ranges, negative indexes, shape-preserving slices, and `Count` / `Length`; string indexing returns characters, as described under [[Indexing and Slices|Language-Support#indexing-and-slices]]
 * hashtable and ordered-dictionary literals with typed literal/computed keys, command/pipeline/statement values, key and ordered-position indexing, and `Count` / `Keys` / `Values`
@@ -55,6 +56,8 @@ The browser-safe automatic variable subset includes:
 * virtual browser locations: `$PWD`, `$HOME`, `$PSHOME`, `$PSCommandPath`, `$PSScriptRoot`
 * browser-safe platform/runtime flags: `$IsCoreCLR`, `$IsLinux`, `$IsMacOS`, `$IsWindows`, `$EnabledExperimentalFeatures`, `$NestedPromptLevel`, `$PSDebugContext`
 
+Automatic variables reflect the browser session. For example, `$Host` and `$PSVersionTable` are constant bindings, and `$HOME` is read-only. The browser supplies synthetic host and path values. For the package version use `$PSVersionTable.PSWasmVersion`. The legacy `PSVersion` field is a compatibility value and does not identify the native PowerShell LTS used for comparisons.
+
 `$?` is read-only execution status, separate from `$Error` history. Pipeline chains use it for `&&` / `||`; successful recovery can restore `True` while errors remain retained. String expansion supports `$?` / `${?}` and preserves escaped dollar markers. See [[Execution Status|Language-Support#execution-status]] for captures and callback boundaries.
 
 In basic functions and command-invoked script blocks, `$input` is a consumable enumerator. Capture `$Items = @($input)` once to reuse the items. Advanced functions expose reusable input for each phase. `ForEach-Object` process callbacks and `Where-Object` filters receive a reusable one-item array, with the current item available as `$_` or `$PSItem`. See [[Pipeline Callback Scope|Language-Support#pipeline-callback-scope]].
@@ -85,7 +88,13 @@ The browser-safe common parameter subset includes:
 * variable capture: `-OutVariable`, `-ErrorVariable`, `-InformationVariable`, `-WarningVariable`, `-PipelineVariable`
 * aliases: `-db`, `-vb`, `-ea`, `-infa`, `-proga`, `-wa`, `-ov`, `-ev`, `-iv`, `-wv`, `-pv`, `-ob`, `-wi`, `-cf`
 * append capture syntax such as `-OutVariable +captured`
-* accepted no-op parameters for browser commands that do not use them yet: `-OutBuffer`, `-WhatIf`, `-Confirm`
+* `-OutBuffer` is accepted without changing browser buffering.
+
+`Set-Variable`, `Clear-Variable` and `Remove-Variable` support `-WhatIf` to preview changes. They accept `-Confirm:$false`. An interactive confirmation request fails before a write because a static page has no PowerShell confirmation host. These options depend on the command. For example, `Write-Output 'row' -WhatIf` emits both arguments.
+
+Object pipelines support the options described in [[Browser Commands|Browser-Commands#object-pipeline-commands]]. The runtime has no provider-backed variable paths, desktop formatting database or arbitrary .NET member discovery.
+
+PSWasm does not implement the host's session-state visibility boundary. It rejects `Set-Variable -Visibility` before writing. A prefix can still be ambiguous when it matches this option. Use `Set-Variable -Value` or `-Va` because `-V` also matches `-Visibility` and `-Verbose`. Use separate runtime sessions for independent page state.
 
 `-OutVariable` / `-ov` collects success records as they are emitted, so downstream commands can observe the growing capture. A new capture uses an `ArrayList`. With `-OutVariable +captured`, an existing mutable list is reused. If the variable has a validation attribute, capture setup checks its initial contents. A failed check preserves the original value.
 
@@ -107,21 +116,39 @@ Script functions can stream output per record. Custom C# commands registered thr
 
 ## Browser-Safe .NET Allowlist
 
-The core allowlist is available in all browser flavors. Cryptographic helpers are enabled when `PSWasmEnableCrypto=true`, which is true for `AzAuth` and `full`.
+The core allowlist is available in all browser flavors. The `[Uri]` escaping helpers and cryptographic helpers require `PSWasmEnableCrypto=true`, which is enabled in `AzAuth` and `full`. The `core` and `web` flavors reject the `[Uri]` type literal.
 
 The browser-safe .NET type/member subset includes:
 
 * `[Math]::Abs(...)`, `[Math]::Ceiling(...)`, `[Math]::Floor(...)`, `[Math]::Round(...)`, `[Math]::Truncate(...)`, `[Math]::Sqrt(...)`, `[Math]::Pow(...)`, `[Math]::Max(...)`, `[Math]::Min(...)`, `[Math]::PI`, and `[Math]::E`
+* `[string]::Join(', ', $names)` to format a list of page labels. The four-argument form selects a range in a string array.
+* `[int]::Parse($text)` checks whole-number form fields. It accepts signed decimal integers and surrounding whitespace. Only the single-argument form is available. Overloads for number styles and format providers are outside this subset.
+* `[regex]::IsMatch($text, $pattern)` for input validation and `[regex]::Replace($text, $pattern, $replacement)` for text cleanup. A `[regex]` instance also supports `IsMatch` and `Replace`. Replacements use strings. These helpers do not enable arbitrary delegates or reflection.
 * `[DateTime]`, `[DateTimeOffset]`, and `[TimeSpan]` parse/static property helpers plus common instance properties and formatting/addition methods
 * `[TimeZoneInfo]::Utc`, `[TimeZoneInfo]::Local`, `FindSystemTimeZoneById(...)`, and browser-safe conversion helpers
 * `[System.Collections.ArrayList]` and `[System.Collections.Generic.List[T]]` for `T` values of `string`, `object`, `int`, `long`, `double`, `decimal`, `bool`, `byte`, and `datetime`. Use `[System.Collections.ArrayList]::new()` for an empty list, `::new(10)` to reserve capacity, or `::new(@('one','two'))` to copy a collection. Read the reserved space through `.Capacity` and the number of items through `.Count`.
+  * Use `[Collections.Generic.List[object]]@(@{Id=7})` for a list containing one hashtable. PSWasm does not initialize arbitrary .NET properties from a hashtable. A literal such as `[Collections.Generic.List[object]]@{Id=7}` is outside the allowlist.
 * `[System.Collections.Hashtable]` and `[System.Collections.Specialized.OrderedDictionary]` with zero-argument/capacity constructors, allowlisted dictionary mutations, and explicit key/value enumeration; see [[Hashtables|Language-Support#hashtables]] for literal comparers and indexing
 * `New-Object` construction for the same allowlisted collection/date/time types
+  * `[Collections.Generic.List[int]]::new(2)` reserves two slots and leaves the list empty. Use `[Collections.Generic.List[int]]::new([int[]](1,2))` to copy two values.
+  * With `New-Object 'System.Collections.Generic.List[int]' -ArgumentList (,[int[]](1,2))`, the leading comma passes the typed array as one constructor argument. Passing two separate integers produces a constructor error.
 * `[Convert]::FromBase64String(...)` and `[Convert]::ToBase64String(...)`
 * `[Text.Encoding]::UTF8.GetBytes(...)` and `[System.Text.Encoding]::UTF8.GetBytes(...)`
 * `[System.Security.Cryptography.HMACSHA256]::HashData(...)`
 * `[Uri]::EscapeDataString(...)`, `[Uri]::UnescapeDataString(...)`, and the `[System.Uri]` equivalents
-* string instance methods `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, `.Trim()`, and `.Substring(...)`
+* string instance methods `.ToLower()`, `.ToUpper()`, `.ToLowerInvariant()`, `.ToUpperInvariant()`, `.ToString()`, `.Trim()`, `.Substring(...)` and two-argument `.Replace(old, new)` for literal text changes such as turning `first_page` into `first page`
+  * `ForEach-Object` can call allowlisted methods and read exposed fields. Wildcards cannot enable additional methods. Some unavailable names participate in ambiguity checks, such as `ReplaceLineEndings` for `Repla*`. The browser does not expose CLR method metadata for overload discovery.
+* `.Split()` for whitespace, `.Split($Separator)` for one literal string or character, and `.StartsWith($Prefix)` for one case-sensitive string or character prefix. The overloads with additional arguments are outside this subset.
+
+For example, filter comma-separated form values by prefix and extract the matching IDs. Literal delimiters preserve empty fields.
+
+```powershell
+'sku:12,other:23,sku:34'.Split(',') |
+    Where-Object { $_.StartsWith('sku:') } |
+    ForEach-Object { $_.Split(':')[1] }
+# 12
+# 34
+```
 
 Dictionary and primitive `GetType()` results expose a limited `Name` / `FullName` description. `New-Object` constructs only types supported by the browser runtime, such as the collection in the example below. Unrestricted .NET type lookup, constructor binding, reflection, parser APIs such as `[System.Management.Automation.Language.Parser]::ParseInput(...)`, and desktop/server APIs are outside the supported scope.
 
@@ -153,4 +180,4 @@ $Authorization = [Uri]::EscapeDataString("type=${KeyType}&ver=${TokenVer}&sig=$S
 
 ## Out of Scope
 
-The runtime intentionally does not include the full PowerShell host, providers, native command execution, remoting, jobs, module autoloading, profiles, formatting data, help, or OS-specific APIs. Command-argument and expression parsing follow native PowerShell for the documented subset; this is not the complete `System.Management.Automation` parser.
+The browser runtime excludes providers, native processes, remoting, WMI/CIM, the Windows registry, unrestricted reflection, and OS-specific APIs. It also omits desktop host features such as jobs, module autoloading, profiles, formatting data, and help. The parser targets the documented browser-safe language features. It does not expose the full `System.Management.Automation` parser.
